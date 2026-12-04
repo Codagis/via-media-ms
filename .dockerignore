@@ -1,0 +1,12 @@
+# Só o necessário para o build entra no contexto do Docker.
+target/
+.idea/
+.vscode/
+*.iml
+.git/
+.env
+.env.*
+!.env.example
+HELP.md
+src/main/resources/application-dev.yml
+src/main/resources/application-local*.yml

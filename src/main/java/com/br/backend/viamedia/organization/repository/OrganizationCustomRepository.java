@@ -1,0 +1,21 @@
+package com.br.backend.viamedia.organization.repository;
+
+import com.br.backend.viamedia.organization.dto.OrganizationSummaryDto;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Consultas de leitura das contas, devolvidas diretamente como DTOs.
+ *
+ * @author kauaferr0412
+ * @version 1.0.0
+ * @since 04/12/2026
+ */
+public interface OrganizationCustomRepository {
+
+	Optional<OrganizationSummaryDto> findSummary(UUID organizationId);
+
+	Optional<UUID> findPlatformId();
+
+}

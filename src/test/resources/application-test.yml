@@ -1,0 +1,11 @@
+via-media:
+  security:
+    issuer-uri: https://auth.test/realms/via-media
+    jwk-set-uri: https://auth.test/realms/via-media/protocol/openid-connect/certs
+    allowed-origins: https://app.test
+  keycloak:
+    base-url: https://auth.test
+    client-secret: test-secret
+    web-redirect-uri: https://app.test
+  bootstrap:
+    enabled: false

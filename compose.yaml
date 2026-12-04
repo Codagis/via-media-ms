@@ -1,0 +1,122 @@
+# Ambiente local da Via Media.
+#   Base de dados + Keycloak (para correr a API no IntelliJ):  docker compose up -d
+#   Tudo, incluindo a API em contentor:                        docker compose --profile app up -d --build
+# Variáveis: .env (copie de .env.example). As palavras-passe do Keycloak não têm valor por omissão.
+name: via-media
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: via-media-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-via-media-db}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - via-media-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    labels:
+      org.springframework.boot.service-connection: postgres
+
+  # Base própria do Keycloak, isolada da base da aplicação e sem porta exposta ao anfitrião.
+  keycloak-db:
+    image: postgres:17-alpine
+    container_name: via-media-keycloak-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Defina KEYCLOAK_DB_PASSWORD no .env}
+      TZ: UTC
+    volumes:
+      - via-media-keycloak-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:${KEYCLOAK_VERSION:-26.6}
+    container_name: via-media-keycloak
+    restart: unless-stopped
+    # Modo de produção (não start-dev). O realm é importado só na primeira vez que não existe.
+    command: ["start", "--import-realm"]
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+      KC_LOG_LEVEL: info
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Defina KEYCLOAK_ADMIN_PASSWORD no .env}
+      KEYCLOAK_API_CLIENT_SECRET: ${KEYCLOAK_API_CLIENT_SECRET:?Defina KEYCLOAK_API_CLIENT_SECRET no .env}
+      VIA_MEDIA_WEB_URL: ${VIA_MEDIA_WEB_URL:-http://localhost:5173}
+      VIA_MEDIA_API_URL: ${VIA_MEDIA_API_URL:-http://localhost:8080}
+      KC_SMTP_HOST: mailpit
+      KC_SMTP_PORT: "1025"
+    volumes:
+      - ./keycloak/realm:/opt/keycloak/data/import:ro
+    ports:
+      - "${KEYCLOAK_PORT:-8180}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '{\"status\":\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  # Caixa de correio local: apanha os e-mails do Keycloak (ativação de conta, nova palavra-passe).
+  mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: via-media-mailpit
+    restart: unless-stopped
+    ports:
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+
+  api:
+    profiles: ["app"]
+    build:
+      context: .
+    image: via-media-api:local
+    container_name: via-media-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-via-media-db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      KEYCLOAK_URL: http://keycloak:8080
+      KEYCLOAK_ISSUER_URI: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}/realms/via-media
+      KEYCLOAK_API_CLIENT_SECRET: ${KEYCLOAK_API_CLIENT_SECRET}
+      CORS_ALLOWED_ORIGINS: ${VIA_MEDIA_WEB_URL:-http://localhost:5173}
+    ports:
+      - "${API_PORT:-8080}:8080"
+
+volumes:
+  via-media-db-data:
+  via-media-keycloak-db-data:

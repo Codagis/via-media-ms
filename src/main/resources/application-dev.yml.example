@@ -1,0 +1,39 @@
+# Modelo do perfil de desenvolvimento.
+# Copie para application-dev.yml (ignorado pelo Git) e ajuste se precisar:
+#   cp src/main/resources/application-dev.yml.example src/main/resources/application-dev.yml
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/via-media-db
+    username: postgres
+    password: postgres
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    show-sql: false
+    properties:
+      hibernate:
+        format_sql: true
+
+logging:
+  level:
+    org.flywaydb: info
+    # Descomente para ver o SQL gerado pelo Hibernate.
+    # org.hibernate.SQL: debug
+    # org.hibernate.orm.jdbc.bind: trace
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+    oauth:
+      client-id: via-media-swagger
+      use-pkce-with-authorization-code-grant: true
+
+via-media:
+  keycloak:
+    client-secret: "altere-me (valor de KEYCLOAK_API_CLIENT_SECRET no .env)"
+  bootstrap:
+    # Cria a conta da plataforma e o primeiro administrador se ainda não existirem.
+    # O e-mail de ativação chega ao Mailpit: http://localhost:8025
+    enabled: true

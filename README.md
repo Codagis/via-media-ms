@@ -1,0 +1,252 @@
+# Via Media API
+
+Backend da Via Media: Spring Boot 4, Java 25, PostgreSQL 17 e Flyway.
+
+## Normas do projeto
+
+- [Normas de desenvolvimento](Docs/NORMAS_DE_DESENVOLVIMENTO.md): código, pacotes, repositories, banco, segurança, testes, branches e commits.
+- [Modelo de pull request](Docs/MODELO_PULL_REQUEST.md): preencher em todo PR.
+
+## Primeira vez
+
+```powershell
+Copy-Item .env.example .env
+Copy-Item src/main/resources/application-dev.yml.example src/main/resources/application-dev.yml
+```
+
+O `.env` e o `application-dev.yml` ficam fora do Git (estão no `.gitignore`). Os valores de base apontam para
+a base local `via-media-db`, com o utilizador e a palavra-passe `postgres`.
+
+No `.env`, substitua os `altere-me` por segredos aleatórios (`KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_DB_PASSWORD`,
+`KEYCLOAK_API_CLIENT_SECRET`) e copie o valor de `KEYCLOAK_API_CLIENT_SECRET` para
+`via-media.keycloak.client-secret` no `application-dev.yml`. Para gerar um segredo:
+
+```powershell
+[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+```
+
+## Base de dados e autenticação
+
+```powershell
+docker compose up -d
+```
+
+Sobe a base da aplicação, o Keycloak (com a sua própria base) e o Mailpit:
+
+| Serviço | Endereço | Para quê |
+|---|---|---|
+| `db` | `localhost:5432` | PostgreSQL da aplicação |
+| `keycloak` | http://localhost:8180 | Login, segundo fator, sessões. Consola em `/admin` com `KEYCLOAK_ADMIN_USER` |
+| `mailpit` | http://localhost:8025 | Caixa de correio de desenvolvimento: recebe os e-mails do Keycloak |
+
+O realm `via-media` é importado de `keycloak/realm/via-media-realm.json` **só na primeira vez** (quando a base
+do Keycloak está vazia). Depois de alterar esse ficheiro, para o reimportar apague os dados do Keycloak:
+
+```powershell
+docker compose down; docker volume rm via-media_via-media-keycloak-db-data; docker compose up -d
+```
+
+No primeiro arranque em `dev`, a aplicação cria a conta da plataforma e o administrador
+`admin@viamedia.local`; o link de ativação (confirmar e-mail, definir palavra-passe, configurar o TOTP)
+chega ao Mailpit.
+
+Sobe o contentor `via-media-db` (PostgreSQL 17) na porta 5432, com os dados num volume. Ao arrancar, a
+aplicação aplica as migrações em `src/main/resources/db/migration` e o Hibernate valida o mapeamento contra
+elas (`ddl-auto: validate`): o esquema só muda por migração, nunca pelo Hibernate.
+
+## Aplicação
+
+No IntelliJ, corra `ViaMediaApplication` (o perfil `dev` é o de omissão). Para correr tudo em contentores:
+
+```powershell
+docker compose --profile app up -d --build
+```
+
+A imagem é construída em duas fases (JDK para compilar, JRE Alpine para correr), com as camadas do Spring
+Boot separadas, utilizador sem privilégios e verificação de saúde em `/actuator/health/liveness`.
+
+## Testes
+
+```powershell
+./mvnw test
+```
+
+Os testes sobem um PostgreSQL 17 embutido (sem Docker), aplicam as migrações e validam o mapeamento JPA,
+os tipos `jsonb` e `text[]`, a proibição de dupla reserva de veículos, a auditoria automática de todas as
+tabelas e as transições de estado dos enums.
+
+Os testes de segurança assinam tokens com uma chave RSA de teste publicada num servidor HTTP local, pelo
+que passam pelo mesmo descodificador e pelas mesmas validações de produção (emissor, audiência, tipo,
+cliente, assinatura, algoritmo, validade, segundo fator, estado da conta, níveis de acesso, step-up,
+CORS e cabeçalhos). O Keycloak é simulado com `@MockitoBean`.
+
+## Segurança
+
+### Quem faz o quê
+
+- **Keycloak** trata do login: palavras-passe (Argon2, mínimo 12 caracteres com maiúsculas, minúsculas,
+  números e símbolos, sem repetir as últimas 5), confirmação do e-mail, recuperação da palavra-passe,
+  TOTP, proteção contra força bruta (bloqueio progressivo após 5 tentativas), sessões e eventos de login.
+  Não há registo livre: as contas são criadas pela administração.
+- **A API** é um resource server sem estado: só aceita tokens de acesso `RS256` do realm `via-media`, e
+  cada pedido é validado contra a base de dados, que é a fonte de verdade dos níveis de acesso e do estado
+  da conta. Retirar um nível de acesso ou suspender uma conta produz efeito no pedido seguinte.
+
+### Validação de cada pedido
+
+1. Assinatura RS256 com as chaves publicadas pelo Keycloak (qualquer outro algoritmo é recusado).
+2. `iss` igual ao emissor configurado, `aud` contém `via-media-api`, `typ` = `Bearer` (recusa ID e refresh
+   tokens), `azp` é um dos clientes autorizados, `exp`/`nbf` com 30 s de tolerância, `sub` presente.
+3. A identidade (`sub`) tem de corresponder a uma pessoa em `user.external_subject`; conta suspensa → 401.
+4. Quem tem o segundo fator ativo (e toda a equipa da Via Media) só passa com `amr` a conter `otp`; sem
+   isso só acede a `/api/v1/me/**`. Conta bloqueada → só leitura e o próprio perfil.
+5. Rotas `/api/v1/admin/**` exigem `PLATFORM_ADMIN` ou `PLATFORM_OPS`; criar e suspender pessoas exige
+   `PLATFORM_ADMIN`. `/actuator/**` (exceto as sondas de saúde) exige `PLATFORM_ADMIN`.
+
+Os erros seguem a RFC 9457 (`application/problem+json`) com um `code` estável:
+
+| HTTP | `code` | Significado |
+|---|---|---|
+| 401 | `invalid_token` | Sem token, ou token inválido/expirado/não destinado à API |
+| 401 | `account_not_provisioned` | Identidade sem pessoa na Via Media |
+| 401 | `account_suspended` | Conta suspensa |
+| 401 | `step_up_required` | Operação sensível: repetir o login com segundo fator (RFC 9470, `max_age`) |
+| 403 | `mfa_required` | Falta o segundo fator nesta sessão (`WWW-Authenticate: ... insufficient_user_authentication`) |
+| 403 | `account_blocked` | Conta bloqueada: só leitura |
+| 403 | `forbidden` | Nível de acesso insuficiente |
+| 502 | `identity_provider_unavailable` | O Keycloak não respondeu |
+
+### Segundo fator (TOTP)
+
+Cada pessoa liga ou desliga em `PUT /api/v1/me/security/mfa` (`{"enabled": true}`); o estado está em
+`GET /api/v1/me/security/mfa`.
+
+- **Ligar:** o Keycloak passa a pedir a configuração do TOTP (Google Authenticator, Microsoft
+  Authenticator, 1Password...) no próximo login e o código em todos os seguintes.
+- **Desligar:** exige um login com o segundo fator feito há menos de 5 minutos (step-up). Apaga as
+  credenciais TOTP e termina todas as sessões. A equipa da Via Media não pode desligar.
+- **Equipa da Via Media:** segundo fator sempre obrigatório.
+- **Perdeu o telemóvel:** a administração usa `POST /api/v1/admin/users/{id}/mfa/reset`.
+
+O token do login em que o TOTP é configurado ainda não prova o segundo fator (`amr` = `pwd`). Ao receber
+`mfa_required` ou `step_up_required`, o frontend deve repetir o login com `prompt=login` (e `max_age=0`
+no step-up); o Keycloak pede então a palavra-passe e o código e o novo token traz `amr` = `pwd`, `otp`.
+
+### Clientes OIDC
+
+| Cliente | Tipo | Uso |
+|---|---|---|
+| `via-media-web` | público, Authorization Code + PKCE S256 | Frontend. Refresh tokens de uso único (rotação) |
+| `via-media-swagger` | público, PKCE, sem refresh tokens | Swagger UI em `dev` (`/swagger-ui.html`) |
+| `via-media-api` | confidencial, só service account | A API gere pessoas no Keycloak (criar, desativar, terminar sessões, repor TOTP) |
+
+Tokens de acesso duram 5 minutos; sessões expiram após 30 minutos de inatividade ou 10 horas.
+
+### Antes de produção
+
+- HTTPS em tudo e `KC_REALM_SSL_REQUIRED=all`; `KC_HOSTNAME` com o domínio público do Keycloak e
+  `KEYCLOAK_ISSUER_URI` igual ao emissor público.
+- SMTP real (`KC_SMTP_*`) com SPF/DKIM; tirar o Mailpit.
+- Segredos fortes e únicos num cofre (não no `.env`); rodar `KEYCLOAK_API_CLIENT_SECRET` periodicamente.
+- `via-media.bootstrap.enabled=false` depois do primeiro arranque; Swagger desligado (já é o padrão fora
+  de `dev`).
+- Porta de gestão do Keycloak (9000) e a consola `/admin` fora da internet pública.
+- `CORS_ALLOWED_ORIGINS` só com o domínio do frontend.
+
+## Organização
+
+Monólito modular. Cada módulo em `com.br.backend.viamedia` segue a mesma estrutura:
+
+```
+<módulo>/entity            entidades JPA (agregados)
+<módulo>/vo                value objects imutáveis (records @Embeddable)
+<módulo>/enums             enumerações do domínio
+<módulo>/dto               DTOs das consultas (@Data) e records de pedidos/respostas da API
+<módulo>/repository        XRepository (Spring Data JPA), XCustomRepository e XRepositoryImpl
+<módulo>/service           casos de uso
+<módulo>/controller        API REST
+```
+
+**Repositórios:** cada `XRepository` estende `JpaRepository` (escrita pelas entidades, com validações e
+auditoria) e `XCustomRepository`, implementado por `XRepositoryImpl` no mesmo pacote, que o Spring Data
+liga automaticamente. Cada método de consulta segue a mesma ordem:
+
+1. **Valores fixos como variáveis** com nome que diz exatamente o que representam
+   (`tipoOrganizacaoPlataforma`, `apenasPlataformaMaisAntiga`, `caractereEscapeLike`...). Nenhum valor
+   fixo fica escrito no SQL.
+2. **`MapSqlParameterSource params`** com esses valores e os argumentos do método.
+3. **SQL nativo num text block** (`""" ... """`), com cada coluna seguida do alias com o nome da
+   propriedade do DTO (`usr.organization_id organizationId`).
+4. **`namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(XDto.class))`**: o
+   `BeanPropertyRowMapper` preenche o DTO (`@Data`) pelos aliases e converte texto em enum, listas
+   separadas por vírgula em `List<Enum>` e `timestamptz` em `Instant`.
+
+O `commons` tem ainda `entity` (bases das entidades), `validation` (`DomainGuard`), `exception`
+e `web` (erros RFC 9457, id de correlação); o `audit`
+tem `config` e `context` (auditoria automática); o `security` tem a configuração do resource server, as
+validações do token, a autorização por conta e o cliente da Admin API do Keycloak.
+
+| Módulo | O que guarda |
+|---|---|
+| `commons` | Base das entidades (UUID v7, datas, versão), `DomainGuard`, contratos dos enums, value objects partilhados (NIF, IBAN, e-mail, dinheiro, matrícula, datas, coordenadas, `FileReference`), consultas nativas, erros da API e id de correlação |
+| `security` | Validação dos tokens do Keycloak, autorização (segundo fator, conta bloqueada, níveis de acesso), step-up, integração com a Admin API do Keycloak |
+| `storage` | Ficheiros na nuvem: fornecedor (Cloudflare R2 / Google Cloud Storage), bucket, chave, link e metadados |
+| `plan` | Planos, cobranças às empresas de publicidade, regras de preço |
+| `organization` | Contas (Via Media, agências, anunciantes, frotas, independentes, instaladores), IBAN, reputação |
+| `identity` | Pessoas, níveis de acesso, cargos da equipa, convites, funil de registo |
+| `fleet` | Veículos, catálogo de modelos, convites e ligações de frota, conversões, repasses |
+| `document` | Documentos com verificação automática e revisão manual |
+| `campaign` | Campanhas, zonas, contrato, ofertas, veículos alocados, convites, desistências, incidentes |
+| `installation` | Dispositivos de captura, nonces, fotografias assinadas, danos |
+| `tracking` | Consentimento GPS, pontos, quilómetros por dia e por concelho, última posição |
+| `payment` | Recibos, valores a receber, lotes SEPA, problemas de pagamento, lembretes |
+| `moderation` | Alertas, bloqueios e recursos |
+| `notification` | Notificações, entregas por e-mail/push, dispositivos |
+| `audit` | Histórico automático de alterações de todas as tabelas, auditoria de negócio encadeada por hash, eventos, idempotência, tarefas |
+
+### Ficheiros na nuvem
+
+Todo o ficheiro enviado (logótipos, documentos, comprovativos, fotografias, XML SEPA) é gravado no
+Cloudflare R2 ou no Google Cloud Storage e registado em `stored_file`. As entidades guardam um
+`FileReference`: duas colunas, `<nome>_file_id` (chave estrangeira para `stored_file`) e `<nome>_url`
+(link HTTPS do objeto). A base de dados garante que as duas existem sempre juntas.
+
+### Auditoria automática
+
+Todas as tabelas têm gatilhos que gravam em `audit_change_log` cada `INSERT`, `UPDATE`, `DELETE` e
+`TRUNCATE`: tabela, id do registo, dados antes e depois (em `UPDATE` só as colunas que mudaram), quem
+agiu, o pedido HTTP, o utilizador da base de dados e a transação. Funciona também para SQL nativo e para
+alterações feitas fora da aplicação.
+
+- **Quem agiu:** no início de cada transação, o `AuditingTransactionManager` passa à base de dados o
+  utilizador autenticado (`app.actor_id`, `app.actor_name`) e o id do pedido (`app.request_id`, vindo do
+  cabeçalho `X-Request-Id` ou gerado pelo `RequestCorrelationFilter`). São variáveis locais à transação,
+  seguras com o pool de ligações.
+- **Tabelas novas:** o callback `afterMigrate__attach_change_audit.sql` liga a auditoria a qualquer tabela
+  criada em migrações futuras, sem passos manuais.
+- **Imutável:** a base de dados recusa alterar, apagar ou limpar `audit_change_log`. Na aplicação, a
+  entidade `ChangeLogEntry` é só de leitura.
+- **Volume:** `gps_point` e `vehicle_position` também são auditadas, o que duplica as escritas dessas
+  tabelas. Para as excluir, basta acrescentá-las à lista de exclusões de `audit_attach_change_triggers()`.
+
+### Enums
+
+Todos os enums implementam `DomainEnum` (rótulo e descrição em português; o nome da constante é o código
+gravado). Os estados com ciclo de vida implementam `LifecycleEnum`, que declara as transições permitidas:
+as entidades mudam de estado só com `status.transitionTo(destino)`, que recusa mudanças inválidas. As
+regras de negócio de cada valor vivem no próprio enum (por exemplo `UserStatus.isSignInAllowed()`,
+`CampaignVehicleStatus.isSlotHolding()`, `UberCategory.getCampaignCategory()`, `ZoneScope.accepts(...)`).
+
+### Regras de modelação
+
+- Chaves UUID v7 geradas pela aplicação; os pontos GPS e a auditoria usam `bigint` sequencial.
+- A tabela de pessoas chama-se `user`, palavra reservada no PostgreSQL: em SQL escreve-se sempre entre
+  aspas (`"user"`).
+- Enumerações em `varchar` com `CHECK`; dinheiro em `numeric`; datas e horas em `timestamptz` (UTC).
+- Sem setters: o estado muda por métodos de domínio que validam as transições (`approve`, `publish`,
+  `markPaid`...); os value objects validam-se no construtor.
+- Tabelas, colunas e índices declarados explicitamente nas entidades com os mesmos nomes das migrações.
+  O esquema real é sempre o das migrações Flyway: os predicados de índices parciais (`WHERE ...`), as
+  expressões (`lower(email)`) e a restrição de exclusão da dupla reserva só existem em SQL.
+- `@PrePersist`/`@PreUpdate` preenchem `created_at`/`updated_at` e verificam invariantes das entidades.
+- Bloqueio otimista (`version`) em tudo o que se altera; o que é só de inserção é `@Immutable`.
