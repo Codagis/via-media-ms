@@ -62,7 +62,7 @@ via-media:
     issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/via-media}
     jwk-set-uri: ${KEYCLOAK_URL:http://localhost:8180}/realms/via-media/protocol/openid-connect/certs
     audience: via-media-api
-    authorized-clients: via-media-web,via-media-swagger
+    authorized-clients: via-media-web,via-media-app,via-media-swagger
     clock-skew: 30s
     # Idade máxima do login com segundo fator para operações sensíveis (step-up).
     step-up-max-age: 5m

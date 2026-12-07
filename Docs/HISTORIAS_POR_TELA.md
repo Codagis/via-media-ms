@@ -162,7 +162,9 @@ Feitos **à parte e antes** das telas. Não são telas; são a base que todas us
   - Segundo fator obrigatório para a equipa Via Media.
   - Tema do Keycloak com a marca Via Media e em PT-PT.
 - **Origem:** US-01.01, US-01.02, US-01.03, US-01.07
-- **Estado:** 🟡 API e Keycloak feitos; falta o lado do front e o tema
+- **Estado:** ✅ feito (07/12/2026). Login OIDC com PKCE no front (tokens só em memória, renovação
+  automática, logout no Keycloak), guarda por papel, tratamento dos erros de sessão, cliente `via-media-app`
+  e tema `via-media` em PT-PT.
 
 ### RNF-04 · Cliente HTTP e contrato de erros
 - **O quê:**

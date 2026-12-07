@@ -13,6 +13,7 @@
   "verifyEmail": true,
   "organizationsEnabled": false,
   "userManagedAccessAllowed": false,
+  "loginTheme": "via-media",
   "internationalizationEnabled": true,
   "supportedLocales": ["pt", "en"],
   "defaultLocale": "pt",
@@ -179,6 +180,49 @@
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "${VIA_MEDIA_WEB_URL:http://localhost:5173}/*",
+        "use.refresh.tokens": "true",
+        "client_credentials.use_refresh_token": "false",
+        "oauth2.device.authorization.grant.enabled": "false",
+        "oidc.ciba.grant.enabled": "false",
+        "require.pushed.authorization.requests": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience via-media-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": { "included.client.audience": "via-media-api", "access.token.claim": "true", "id.token.claim": "false", "introspection.token.claim": "true" }
+        },
+        {
+          "name": "authentication methods",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "consentRequired": false,
+          "config": { "access.token.claim": "true", "id.token.claim": "true", "introspection.token.claim": "true" }
+        }
+      ],
+      "defaultClientScopes": ["basic", "profile", "email", "web-origins", "acr"],
+      "optionalClientScopes": []
+    },
+    {
+      "clientId": "via-media-app",
+      "name": "Via Media App",
+      "description": "App móvel (Capacitor, Android e iOS): o mesmo front-end num WebView, authorization code com PKCE S256, sem segredo.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "fullScopeAllowed": false,
+      "redirectUris": ["https://localhost/*", "capacitor://localhost/*"],
+      "webOrigins": ["https://localhost", "capacitor://localhost"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "https://localhost/*##capacitor://localhost/*",
         "use.refresh.tokens": "true",
         "client_credentials.use_refresh_token": "false",
         "oauth2.device.authorization.grant.enabled": "false",

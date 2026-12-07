@@ -77,6 +77,8 @@ services:
       KC_SMTP_PORT: "1025"
     volumes:
       - ./keycloak/realm:/opt/keycloak/data/import:ro
+      # Tema de login com a marca Via Media (o Keycloak guarda-o em cache: depois de alterar, reinicie o contentor).
+      - ./keycloak/themes/via-media:/opt/keycloak/themes/via-media:ro
     ports:
       - "${KEYCLOAK_PORT:-8180}:8080"
     healthcheck:
@@ -125,6 +127,7 @@ services:
       context: ${VIA_MEDIA_WEB_DIR:-../via-media-web}
       args:
         VITE_SITE_URL: ${VIA_MEDIA_WEB_URL:-http://localhost:5173}
+        VITE_KEYCLOAK_URL: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8180}
     image: via-media-web:local
     container_name: via-media-web
     restart: unless-stopped

@@ -46,6 +46,13 @@ do Keycloak está vazia). Depois de alterar esse ficheiro, para o reimportar apa
 docker compose down; docker volume rm via-media_via-media-keycloak-db-data; docker compose up -d
 ```
 
+Numa instalação que já tem contas e não pode ser apagada, aplique só a alteração na consola do Keycloak
+(ou com `kcadm.sh` dentro do contentor). Por exemplo, as alterações do RNF-03: em **Realm settings → Themes**,
+tema de login `via-media`; em **Clients**, criar `via-media-app` com os mesmos valores do ficheiro.
+
+O tema de login (`keycloak/themes/via-media`) tem a marca Via Media e textos em PT-PT. O Keycloak guarda-o
+em cache: depois de alterar o tema, `docker compose restart keycloak`.
+
 No primeiro arranque em `dev`, a aplicação cria a conta da plataforma e o administrador
 `admin@viamedia.local`; o link de ativação (confirmar e-mail, definir palavra-passe, configurar o TOTP)
 chega ao Mailpit.
@@ -153,6 +160,7 @@ no step-up); o Keycloak pede então a palavra-passe e o código e o novo token t
 | Cliente | Tipo | Uso |
 |---|---|---|
 | `via-media-web` | público, Authorization Code + PKCE S256 | Frontend. Refresh tokens de uso único (rotação) |
+| `via-media-app` | público, Authorization Code + PKCE S256 | App (Capacitor). Redirecionamentos `https://localhost/*` e `capacitor://localhost/*` |
 | `via-media-swagger` | público, PKCE, sem refresh tokens | Swagger UI em `dev` (`/swagger-ui.html`) |
 | `via-media-api` | confidencial, só service account | A API gere pessoas no Keycloak (criar, desativar, terminar sessões, repor TOTP) |
 

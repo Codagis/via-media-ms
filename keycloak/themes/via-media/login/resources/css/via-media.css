@@ -1,0 +1,58 @@
+/* Marca Via Media sobre o tema keycloak.v2 (PatternFly 5). Cores iguais às do front-end (via-media-web/src/styles.css). */
+:root {
+    --via-media-navy: #04142d;
+    --via-media-navy-700: #0b2244;
+    --via-media-royal: #014ae9;
+    --via-media-electric: #0876f3;
+    --via-media-turquoise: #57d5fd;
+    --via-media-graphite: #2f3950;
+    --via-media-muted: #64708a;
+
+    --keycloak-logo-url: url('../img/logo.png');
+    --keycloak-logo-height: 56px;
+    --keycloak-logo-width: 320px;
+    --keycloak-card-top-color: var(--via-media-electric);
+
+    --pf-v5-global--FontFamily--text: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --pf-v5-global--FontFamily--heading: var(--pf-v5-global--FontFamily--text);
+    --pf-v5-global--primary-color--100: var(--via-media-royal);
+    --pf-v5-global--primary-color--200: var(--via-media-navy-700);
+    --pf-v5-global--link--Color: var(--via-media-electric);
+    --pf-v5-global--link--Color--hover: var(--via-media-royal);
+    --pf-v5-global--Color--100: var(--via-media-navy);
+    --pf-v5-global--Color--200: var(--via-media-muted);
+}
+
+.login-pf body,
+body#keycloak-bg {
+    background: radial-gradient(120% 80% at 10% 0%, var(--via-media-navy-700) 0%, var(--via-media-navy) 60%) fixed;
+}
+
+.pf-v5-c-login__main {
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 24px 60px rgb(0 0 0 / 35%);
+}
+
+.pf-v5-c-login__main-header {
+    border-top: 4px solid transparent;
+    border-image: linear-gradient(90deg, var(--via-media-royal), var(--via-media-turquoise)) 1;
+}
+
+.pf-v5-c-title {
+    color: var(--via-media-navy);
+    font-weight: 700;
+}
+
+.pf-v5-c-button.pf-m-primary {
+    --pf-v5-c-button--m-primary--BackgroundColor: var(--via-media-royal);
+    --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--via-media-navy-700);
+    --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--via-media-navy-700);
+    --pf-v5-c-button--m-primary--active--BackgroundColor: var(--via-media-navy-700);
+    border-radius: 12px;
+    font-weight: 600;
+}
+
+.pf-v5-c-form-control {
+    border-radius: 10px;
+}
