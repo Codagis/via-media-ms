@@ -56,14 +56,30 @@ elas (`ddl-auto: validate`): o esquema só muda por migração, nunca pelo Hiber
 
 ## Aplicação
 
-No IntelliJ, corra `ViaMediaApplication` (o perfil `dev` é o de omissão). Para correr tudo em contentores:
+No IntelliJ, corra `ViaMediaApplication` (o perfil `dev` é o de omissão). Para correr tudo em contentores
+(base, Keycloak, Mailpit, API e front-end), com um comando:
 
 ```powershell
 docker compose --profile app up -d --build
 ```
 
-A imagem é construída em duas fases (JDK para compilar, JRE Alpine para correr), com as camadas do Spring
-Boot separadas, utilizador sem privilégios e verificação de saúde em `/actuator/health/liveness`.
+| Serviço | Endereço | Para quê |
+|---|---|---|
+| `api` | http://localhost:8080 | API (Swagger só no perfil `dev`) |
+| `web` | http://localhost:5173 | Front-end (`via-media-web`): site público pré-renderizado e aplicação; `/api` vai para o serviço `api` |
+
+O front-end é construído a partir da pasta irmã `../via-media-web` (clone os dois repositórios na mesma
+pasta, ou indique outra em `VIA_MEDIA_WEB_DIR` no `.env`). A porta `WEB_PORT` tem de ser a de
+`VIA_MEDIA_WEB_URL`, o único endereço que o Keycloak e o CORS aceitam para o front-end. Para desenvolver o
+front-end com recarga automática, pare o contentor (`docker compose stop web`) e corra `npm run dev:http` no
+`via-media-web`: usa a mesma porta 5173 e envia `/api` para a API em `localhost:8080`.
+
+Se já tem um PostgreSQL instalado na porta 5432, mude `POSTGRES_PORT` no `.env` (ex.: `5433`); dentro do
+Docker a API liga-se sempre a `db:5432`.
+
+A imagem da API é construída em duas fases (JDK para compilar, JRE Alpine para correr), com as camadas do
+Spring Boot separadas, utilizador sem privilégios e verificação de saúde em `/actuator/health/liveness`. A do
+front-end também (Node para o build, nginx sem privilégios a servir os ficheiros estáticos).
 
 ## Testes
 

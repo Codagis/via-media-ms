@@ -1,6 +1,7 @@
 # Ambiente local da Via Media.
 #   Base de dados + Keycloak (para correr a API no IntelliJ):  docker compose up -d
-#   Tudo, incluindo a API em contentor:                        docker compose --profile app up -d --build
+#   Tudo, incluindo a API e o front-end em contentores:        docker compose --profile app up -d --build
+#   (o front-end é construído a partir de ../via-media-web; outra pasta: VIA_MEDIA_WEB_DIR no .env)
 # Variáveis: .env (copie de .env.example). As palavras-passe do Keycloak não têm valor por omissão.
 name: via-media
 
@@ -79,7 +80,7 @@ services:
     ports:
       - "${KEYCLOAK_PORT:-8180}:8080"
     healthcheck:
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q '{\"status\":\"UP\"' <&3"]
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -m1 '\"status\"' <&3 | grep -q UP"]
       interval: 10s
       timeout: 5s
       retries: 30
@@ -116,6 +117,22 @@ services:
       CORS_ALLOWED_ORIGINS: ${VIA_MEDIA_WEB_URL:-http://localhost:5173}
     ports:
       - "${API_PORT:-8080}:8080"
+
+  # Front-end (projeto via-media-web): site estático em nginx, com /api encaminhado para o serviço "api".
+  web:
+    profiles: ["app"]
+    build:
+      context: ${VIA_MEDIA_WEB_DIR:-../via-media-web}
+      args:
+        VITE_SITE_URL: ${VIA_MEDIA_WEB_URL:-http://localhost:5173}
+    image: via-media-web:local
+    container_name: via-media-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-5173}:8080"
 
 volumes:
   via-media-db-data:
