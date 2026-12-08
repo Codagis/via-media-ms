@@ -172,7 +172,9 @@ Feitos **à parte e antes** das telas. Não são telas; são a base que todas us
   - Mapa de códigos de erro → mensagens PT-PT.
   - Erros de campo (`400`) mostrados junto do campo.
   - Documentação OpenAPI (springdoc) publicada.
-- **Estado:** 🟡 OpenAPI já existe na API
+- **Estado:** ✅ feito (08/12/2026). Cliente único com token, `Idempotency-Key` automático (`idempotent: true`) e
+  paginação padrão (`api.page`); mapa de códigos → mensagens PT-PT (`shared/api/errors.ts`); erros de campo em
+  `fields`, mostrados junto do campo; todos os erros da API com `code`; OpenAPI com login e erros documentados.
 
 ### RNF-05 · Layout base e componentes
 - **O quê:**

@@ -72,7 +72,7 @@ docker compose --profile app up -d --build
 
 | Serviço | Endereço | Para quê |
 |---|---|---|
-| `api` | http://localhost:8080 | API (Swagger só no perfil `dev`) |
+| `api` | http://localhost:8080 | API. Documentação em `/swagger-ui.html` (perfil `dev` e este compose) |
 | `web` | http://localhost:5173 | Front-end (`via-media-web`): site público pré-renderizado e aplicação; `/api` vai para o serviço `api` |
 
 O front-end é construído a partir da pasta irmã `../via-media-web` (clone os dois repositórios na mesma
@@ -138,6 +138,23 @@ Os erros seguem a RFC 9457 (`application/problem+json`) com um `code` estável:
 | 403 | `account_blocked` | Conta bloqueada: só leitura |
 | 403 | `forbidden` | Nível de acesso insuficiente |
 | 502 | `identity_provider_unavailable` | O Keycloak não respondeu |
+| 400 | `invalid_request` | Pedido inválido: JSON mal formado ou campos inválidos. A mensagem de cada campo ou parâmetro vem em `fields` (`{"email": "Indique um e-mail válido."}`) |
+| 404 | `not_found` | Recurso ou endereço inexistente |
+| 405 / 406 / 413 / 415 | `method_not_allowed`, `not_acceptable`, `content_too_large`, `unsupported_media_type` | Operação, formato ou tamanho não suportados |
+| 409 | `conflict` | Conflito com o estado atual |
+| 422 | `domain_rule_violation` | Regra de negócio não cumprida (`detail` explica qual) |
+| 500 / 503 | `internal_error`, `service_unavailable` | Erro interno ou serviço indisponível (o `X-Request-Id` identifica o pedido) |
+
+Os textos (`title`, `detail` e as mensagens de `fields`) vêm em português de Portugal; as mensagens das
+validações estão em `src/main/resources/ValidationMessages.properties`.
+
+### Documentação da API (OpenAPI)
+
+Com o springdoc ligado (perfil `dev` e o `docker compose` local), a documentação fica em
+`/swagger-ui.html` e o contrato em `/v3/api-docs`. O botão **Authorize** faz o login no Keycloak pelo
+cliente `via-media-swagger`. Cada operação documenta também as respostas de erro no formato acima, e as
+listas paginadas recebem `page` (desde 0) e `size` (1 a 100, 20 por omissão) e devolvem `content`,
+`page`, `size`, `totalElements` e `totalPages`.
 
 ### Segundo fator (TOTP)
 
