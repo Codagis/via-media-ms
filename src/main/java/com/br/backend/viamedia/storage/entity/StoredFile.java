@@ -39,7 +39,8 @@ import java.util.UUID;
 		uniqueConstraints = @UniqueConstraint(name = "uq_stored_file_object", columnNames = { "provider", "bucket", "object_key" }),
 		indexes = {
 				@Index(name = "ix_stored_file_sha256", columnList = "sha256"),
-				@Index(name = "ix_stored_file_uploaded_by", columnList = "uploaded_by")
+				@Index(name = "ix_stored_file_uploaded_by", columnList = "uploaded_by"),
+				@Index(name = "ix_stored_file_pending", columnList = "created_at")
 		})
 public class StoredFile extends CreatedEntity {
 
