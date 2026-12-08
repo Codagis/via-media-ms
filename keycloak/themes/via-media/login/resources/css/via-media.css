@@ -1,4 +1,14 @@
 /* Marca Via Media sobre o tema keycloak.v2 (PatternFly 5). Cores iguais às do front-end (via-media-web/src/styles.css). */
+
+/* Inter (a mesma do front-end, @fontsource-variable/inter), licença SIL OFL 1.1 em ../fonts/inter-OFL-LICENSE.txt. */
+@font-face {
+    font-family: 'Inter Variable';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 100 900;
+    src: url('../fonts/inter-latin-wght-normal.woff2') format('woff2-variations');
+}
+
 :root {
     --via-media-navy: #04142d;
     --via-media-navy-700: #0b2244;
@@ -8,9 +18,10 @@
     --via-media-graphite: #2f3950;
     --via-media-muted: #64708a;
 
-    --keycloak-logo-url: url('../img/logo.png');
-    --keycloak-logo-height: 56px;
-    --keycloak-logo-width: 320px;
+    /* Logo por cima do formulário (só em ecrãs estreitos): versão escura, sobre fundo branco. */
+    --keycloak-logo-url: url('../img/logo-horizontal.png');
+    --keycloak-logo-height: 48px;
+    --keycloak-logo-width: 240px;
     --keycloak-card-top-color: var(--via-media-electric);
 
     --pf-v5-global--FontFamily--text: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -23,23 +34,180 @@
     --pf-v5-global--Color--200: var(--via-media-muted);
 }
 
+/*
+ * Layout igual ao das páginas de entrada do front-end (AuthShell): painel azul da marca à esquerda (a partir de
+ * 1024 px) e formulário à direita em fundo branco. A estrutura está em template.ftl.
+ */
 .login-pf body,
 body#keycloak-bg {
-    background: radial-gradient(120% 80% at 10% 0%, var(--via-media-navy-700) 0%, var(--via-media-navy) 60%) fixed;
+    background: #f4f6fb;
 }
 
-/*
- * Cartão com a faixa da marca no topo a acompanhar os cantos arredondados (borda em gradiente).
- * Sem overflow: hidden, para os tooltips (ex.: "Recomeçar o login") poderem sair do cartão.
- */
-.pf-v5-c-login__main {
+.vm-shell {
+    display: grid;
+    min-height: 100vh;
+}
+
+.vm-brand {
+    position: relative;
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 48px;
+    background: var(--via-media-navy);
+    color: #fff;
+}
+
+.vm-brand-logo {
+    width: 256px;
+    height: auto;
+}
+
+.vm-brand-copy {
+    position: relative;
+    z-index: 1;
+    max-width: 28rem;
+    margin-top: auto;
+}
+
+.vm-ribbon {
+    width: 64px;
+    height: 3px;
+    margin-bottom: 24px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #0876f3 0%, #57d5fd 52%, #014ae9 100%);
+}
+
+.vm-brand-title {
+    margin: 0;
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+}
+
+.vm-brand-list {
+    display: grid;
+    gap: 12px;
+    margin: 32px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 15px;
+    color: rgb(255 255 255 / 75%);
+}
+
+.vm-brand-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.vm-brand-list svg {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    fill: none;
+    stroke: var(--via-media-turquoise);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.vm-brand-arc {
+    position: absolute;
+    right: -96px;
+    bottom: -96px;
+    width: 420px;
+    height: 420px;
+    opacity: 0.07;
+    pointer-events: none;
+}
+
+.vm-brand-arc path {
+    fill: none;
+    stroke: var(--via-media-turquoise);
+    stroke-width: 26;
+    stroke-linecap: round;
+}
+
+.vm-form-side {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 40px 20px;
+}
+
+.vm-form-side .pf-v5-c-login {
+    display: block;
+    min-height: 0;
+    padding: 0;
+    background: none;
+}
+
+.vm-form-side .pf-v5-c-login__container {
+    display: block;
+    width: 100%;
+    max-width: 400px;
+    margin: 0 auto;
+    padding: 0;
+}
+
+.vm-form-side .pf-v5-c-login__header {
+    margin-bottom: 24px;
+    padding: 0;
+}
+
+.vm-form-side .pf-v5-c-login__main {
     border: 0;
-    border-top: 4px solid transparent;
-    border-radius: 16px;
-    background:
-        linear-gradient(#fff, #fff) padding-box,
-        linear-gradient(90deg, var(--via-media-royal), var(--via-media-turquoise)) border-box;
-    box-shadow: 0 24px 60px rgb(0 0 0 / 35%);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.vm-form-side .pf-v5-c-login__main-header,
+.vm-form-side .pf-v5-c-login__main-body,
+.vm-form-side .pf-v5-c-login__main-footer {
+    padding-right: 0;
+    padding-left: 0;
+}
+
+.vm-form-side .pf-v5-c-login__main-header {
+    border-top: 0;
+}
+
+/* Tooltip "Recomeçar o login" por cima do botão: à direita (posição do Keycloak) saía do ecrã e criava scroll. */
+.vm-form-side .kc-tooltip-text {
+    top: auto;
+    right: 0;
+    bottom: calc(100% + 6px);
+    left: auto;
+}
+
+.vm-form-side #kc-page-title {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+@media (min-width: 640px) {
+    .vm-form-side {
+        padding: 40px;
+    }
+}
+
+@media (min-width: 1024px) {
+    .vm-shell {
+        grid-template-columns: minmax(380px, 0.9fr) 1.1fr;
+    }
+
+    .vm-brand {
+        display: flex;
+    }
+
+    .vm-form-side .pf-v5-c-login__header {
+        display: none;
+    }
 }
 
 .pf-v5-c-title {
@@ -52,8 +220,19 @@ body#keycloak-bg {
     --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--via-media-navy-700);
     --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--via-media-navy-700);
     --pf-v5-c-button--m-primary--active--BackgroundColor: var(--via-media-navy-700);
-    border-radius: 12px;
+    min-height: 48px;
+    border-radius: 10px;
     font-weight: 600;
+}
+
+.pf-v5-c-button.pf-m-secondary {
+    min-height: 48px;
+    border-radius: 10px;
+    font-weight: 600;
+}
+
+.pf-v5-c-button.pf-m-secondary::after {
+    border-radius: 10px;
 }
 
 .pf-v5-c-form-control {
