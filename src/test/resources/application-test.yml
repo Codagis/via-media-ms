@@ -9,3 +9,10 @@ via-media:
     web-redirect-uri: https://app.test
   bootstrap:
     enabled: false
+  storage:
+    endpoint: https://storage.test
+    access-key-id: test-access-key
+    secret-access-key: test-secret-key
+    private-bucket: via-media-private
+    public-bucket: via-media-public
+    public-base-url: https://files.test
