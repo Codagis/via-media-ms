@@ -9,7 +9,8 @@ import jakarta.persistence.Embedded;
 
 /**
  * Metadados de um ficheiro enviado: nome original, tipo MIME, tamanho em bytes e resumo SHA-256 do
- * conteúdo, usado para detetar duplicados e provar integridade.
+ * conteúdo, usado para detetar duplicados e provar integridade. Enquanto o ficheiro está pendente (link de
+ * envio pedido, ainda não confirmado), o tamanho é o declarado e o resumo ainda não existe.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -27,7 +28,18 @@ public record FileMetadata(
 		contentType = DomainGuard.maxLength(contentType, 127, "O tipo do ficheiro");
 		DomainGuard.notNull(sizeBytes, "O tamanho do ficheiro");
 		DomainGuard.require(sizeBytes >= 0, "O tamanho do ficheiro não pode ser negativo.");
-		DomainGuard.notNull(sha256, "O hash do ficheiro");
+	}
+
+	public static FileMetadata declared(String originalName, String contentType, long sizeBytes) {
+		return new FileMetadata(originalName, contentType, sizeBytes, null);
+	}
+
+	public FileMetadata confirmed(long actualSizeBytes, Sha256Digest digest) {
+		return new FileMetadata(originalName, contentType, actualSizeBytes, DomainGuard.notNull(digest, "O hash do ficheiro"));
+	}
+
+	public boolean hasDigest() {
+		return sha256 != null;
 	}
 
 	public boolean isImage() {
