@@ -88,6 +88,7 @@
   },
 
   "browserFlow": "via-media browser",
+  "resetCredentialsFlow": "via-media reset credentials",
 
   "authenticationFlows": [
     {
@@ -122,12 +123,37 @@
         { "authenticator": "conditional-user-configured", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false },
         { "authenticator": "auth-otp-form", "authenticatorConfig": "amr-otp", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false }
       ]
+    },
+    {
+      "alias": "via-media reset credentials",
+      "description": "Esqueci a senha: troca só a palavra-passe e, para quem tem segundo fator, pede o código antes de entrar. O autenticador nunca é reposto por e-mail; quem o perdeu pede à administração.",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "reset-credentials-choose-user", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false },
+        { "authenticator": "reset-credential-email", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false },
+        { "authenticator": "reset-password", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 30, "userSetupAllowed": false },
+        { "flowAlias": "via-media reset credentials second factor", "authenticatorFlow": true, "requirement": "CONDITIONAL", "priority": 40, "userSetupAllowed": false }
+      ]
+    },
+    {
+      "alias": "via-media reset credentials second factor",
+      "description": "Código TOTP pedido no fim do esqueci a senha a quem tem o segundo fator configurado.",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "conditional-user-configured", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 10, "userSetupAllowed": false },
+        { "authenticator": "auth-otp-form", "authenticatorConfig": "amr-otp-reset", "authenticatorFlow": false, "requirement": "REQUIRED", "priority": 20, "userSetupAllowed": false }
+      ]
     }
   ],
 
   "authenticatorConfig": [
     { "alias": "amr-password", "config": { "default.reference.value": "pwd", "default.reference.maxAge": "36000" } },
-    { "alias": "amr-otp", "config": { "default.reference.value": "otp", "default.reference.maxAge": "36000" } }
+    { "alias": "amr-otp", "config": { "default.reference.value": "otp", "default.reference.maxAge": "36000" } },
+    { "alias": "amr-otp-reset", "config": { "default.reference.value": "otp", "default.reference.maxAge": "36000" } }
   ],
 
   "requiredActions": [

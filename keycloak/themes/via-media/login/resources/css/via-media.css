@@ -28,15 +28,18 @@ body#keycloak-bg {
     background: radial-gradient(120% 80% at 10% 0%, var(--via-media-navy-700) 0%, var(--via-media-navy) 60%) fixed;
 }
 
+/*
+ * Cartão com a faixa da marca no topo a acompanhar os cantos arredondados (borda em gradiente).
+ * Sem overflow: hidden, para os tooltips (ex.: "Recomeçar o login") poderem sair do cartão.
+ */
 .pf-v5-c-login__main {
-    border-radius: 16px;
-    overflow: hidden;
-    box-shadow: 0 24px 60px rgb(0 0 0 / 35%);
-}
-
-.pf-v5-c-login__main-header {
+    border: 0;
     border-top: 4px solid transparent;
-    border-image: linear-gradient(90deg, var(--via-media-royal), var(--via-media-turquoise)) 1;
+    border-radius: 16px;
+    background:
+        linear-gradient(#fff, #fff) padding-box,
+        linear-gradient(90deg, var(--via-media-royal), var(--via-media-turquoise)) border-box;
+    box-shadow: 0 24px 60px rgb(0 0 0 / 35%);
 }
 
 .pf-v5-c-title {

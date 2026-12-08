@@ -185,7 +185,10 @@ Feitos **à parte e antes** das telas. Não são telas; são a base que todas us
   - Formatos: euro, datas, fuso `Europe/Lisbon` na tela e UTC no banco.
   - Validadores partilhados: NIF com dígito de controlo, IBAN, matrícula `XX-XX-XX`, código postal
     `0000-000`, telefone.
-- **Estado:** 🟡 o protótipo tem a maioria (`shared/ui`, `shared/lib`)
+- **Estado:** ✅ feito (08/12/2026). O protótipo já tinha a maioria; acrescentados a paginação das tabelas
+  (`Pagination`), a janela de confirmação (`confirmAction`, no lugar do `confirm()` do browser), o seletor
+  partilhado de distrito e concelho (`DistrictMunicipalityFields`) e o menu da agência filtrado pelas funções do
+  plano. Lista dos componentes em `via-media-web/Docs/PADRAO_DE_PAGINAS.md` (secção 5.1).
 
 ### RNF-06 · App móvel (Capacitor)
 - **O quê:**

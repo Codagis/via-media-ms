@@ -50,8 +50,19 @@ Numa instalação que já tem contas e não pode ser apagada, aplique só a alte
 (ou com `kcadm.sh` dentro do contentor). Por exemplo, as alterações do RNF-03: em **Realm settings → Themes**,
 tema de login `via-media`; em **Clients**, criar `via-media-app` com os mesmos valores do ficheiro.
 
+"Esqueci a senha" usa o fluxo próprio `via-media reset credentials` (em **Authentication**, ligado como
+*Reset credentials flow*): troca só a palavra-passe e, a quem tem segundo fator, pede o código antes da nova
+senha. O autenticador nunca é reposto por e-mail (o fluxo padrão do Keycloak fazia-o e acumulava
+dispositivos); quem perdeu o telemóvel pede à administração, que repõe o segundo fator em Utilizadores.
+
 O tema de login (`keycloak/themes/via-media`) tem a marca Via Media e textos em PT-PT. O Keycloak guarda-o
-em cache: depois de alterar o tema, `docker compose restart keycloak`.
+em cache, incluindo cópias comprimidas dos CSS que sobrevivem ao reinício. Depois de alterar o tema:
+
+```powershell
+docker exec via-media-keycloak sh -c "rm -rf /opt/keycloak/data/tmp/kc-gzip-cache/*"; docker compose restart keycloak
+```
+
+No browser, recarregue sem cache (Ctrl+F5).
 
 No primeiro arranque em `dev`, a aplicação cria a conta da plataforma e o administrador
 `admin@viamedia.local`; o link de ativação (confirmar e-mail, definir palavra-passe, configurar o TOTP)
