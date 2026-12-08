@@ -55,14 +55,18 @@ tema de login `via-media`; em **Clients**, criar `via-media-app` com os mesmos v
 senha. O autenticador nunca é reposto por e-mail (o fluxo padrão do Keycloak fazia-o e acumulava
 dispositivos); quem perdeu o telemóvel pede à administração, que repõe o segundo fator em Utilizadores.
 
-O tema de login (`keycloak/themes/via-media`) tem a marca Via Media e textos em PT-PT. O Keycloak guarda-o
-em cache, incluindo cópias comprimidas dos CSS que sobrevivem ao reinício. Depois de alterar o tema:
+O tema de login (`keycloak/themes/via-media`) tem a marca Via Media e textos em PT-PT. As páginas usam o mesmo
+layout das telas de entrada do front-end (painel da marca à esquerda e formulário à direita), definido em
+`template.ftl`; `login.ftl` evita o e-mail repetido num novo login. Os dois são cópias dos do tema `keycloak.v2`:
+ao atualizar o Keycloak, compare-os com as versões novas. O Keycloak guarda o tema em cache, incluindo cópias
+comprimidas dos CSS que sobrevivem ao reinício. Depois de alterar o tema:
 
 ```powershell
 docker exec via-media-keycloak sh -c "rm -rf /opt/keycloak/data/tmp/kc-gzip-cache/*"; docker compose restart keycloak
 ```
 
-No browser, recarregue sem cache (Ctrl+F5).
+Ao alterar um CSS do tema, mude também `stylesVersion` em `theme.properties`: o valor entra no endereço dos CSS
+e evita que o browser (que os guarda 30 dias) continue com a versão antiga.
 
 No primeiro arranque em `dev`, a aplicação cria a conta da plataforma e o administrador
 `admin@viamedia.local`; o link de ativação (confirmar e-mail, definir palavra-passe, configurar o TOTP)
