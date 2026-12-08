@@ -10,6 +10,7 @@ import com.br.backend.viamedia.storage.repository.StoredFileRepository;
 import com.br.backend.viamedia.storage.s3.ObjectStorageClient;
 import com.br.backend.viamedia.storage.s3.PresignedRequest;
 import com.br.backend.viamedia.storage.s3.StorageUnavailableException;
+import com.br.backend.viamedia.storage.service.FileConfirmationService;
 import com.br.backend.viamedia.storage.service.FileStorageService;
 import com.br.backend.viamedia.storage.service.ImageSanitizationService;
 import com.br.backend.viamedia.support.SecurityTestSupport;
@@ -23,6 +24,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -31,6 +33,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
@@ -42,6 +45,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -64,10 +68,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * Testes do armazenamento de ficheiros (RNF-08): link assinado de envio só para formatos e tamanhos aceites, com o
- * ficheiro registado como pendente; confirmação do conteúdo e SHA-256 na primeira utilização; acesso só a quem
- * enviou e à equipa da Via Media; ZIP com vários ficheiros; cópia de fotos sem metadados; e a consulta dos
- * pendentes antigos para a limpeza. O armazenamento S3 é simulado.
+ * Testes do armazenamento de ficheiros (RNF-08): link assinado de envio só para formatos e tamanhos aceites, sempre
+ * para o bucket privado e com limite de envios por concluir, com o ficheiro registado como pendente; confirmação do
+ * conteúdo (em stream) e SHA-256 na primeira utilização, nunca dentro de uma transação; acesso só a quem enviou e
+ * à equipa da Via Media; ZIP com vários ficheiros; cópia de fotos sem metadados, recusando dimensões enormes; e a
+ * consulta dos pendentes antigos para a limpeza. O armazenamento S3 é simulado.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -80,6 +85,16 @@ class FileStorageTests extends SecurityTestSupport {
 	private static final byte[] PDF_CONTENT = "%PDF-1.7\nconteudo de teste".getBytes(StandardCharsets.US_ASCII);
 
 	private static final String PRIVATE_BUCKET = "via-media-private";
+
+	private static final String PUBLIC_BUCKET = "via-media-public";
+
+	private static final int MAXIMUM_PENDING_UPLOADS = 3;
+
+	private static final int PNG_HEADER_CHUNK_TYPE_OFFSET = 12;
+
+	private static final int PNG_WIDTH_OFFSET = 16;
+
+	private static final int PNG_HEADER_CHUNK_CHECKED_LENGTH = 17;
 
 	@Autowired
 	MockMvc mvc;
@@ -95,6 +110,12 @@ class FileStorageTests extends SecurityTestSupport {
 
 	@Autowired
 	StoredFileRepository files;
+
+	@Autowired
+	FileConfirmationService confirmation;
+
+	@Autowired
+	TransactionTemplate transactions;
 
 	@MockitoBean
 	ObjectStorageClient storage;
@@ -120,9 +141,6 @@ class FileStorageTests extends SecurityTestSupport {
 				.andExpect(status().isUnprocessableContent())
 				.andExpect(jsonPath("$.detail").value("O ficheiro excede o tamanho máximo de 20 MB."));
 		mvc.perform(post("/api/v1/files/uploads").header(HttpHeaders.AUTHORIZATION, bearer(subject)).contentType(MediaType.APPLICATION_JSON)
-						.content(slot("doc.pdf", "application/pdf", 100, "PUBLIC")))
-				.andExpect(status().isUnprocessableContent());
-		mvc.perform(post("/api/v1/files/uploads").header(HttpHeaders.AUTHORIZATION, bearer(subject)).contentType(MediaType.APPLICATION_JSON)
 						.content(slot("Foto.HEIC", "image/heif", 2048, null)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.objectKey").value(org.hamcrest.Matchers.matchesPattern("^" + userId + "/[0-9a-f-]{36}\\.heic$")))
@@ -131,6 +149,36 @@ class FileStorageTests extends SecurityTestSupport {
 				.andExpect(jsonPath("$.visibility").value("PRIVATE"))
 				.andExpect(jsonPath("$.fileId").exists());
 		verify(storage).presignUpload(eq(PRIVATE_BUCKET), anyString(), eq("image/heic"), eq(2048L), any(Duration.class));
+	}
+
+	@Test
+	void uploadsAlwaysGoToThePrivateBucket() throws Exception {
+		String subject = person(Set.of(UserRole.AGENCY_ADMIN), user -> {
+		});
+		givenUploadLinks();
+		mvc.perform(post("/api/v1/files/uploads").header(HttpHeaders.AUTHORIZATION, bearer(subject)).contentType(MediaType.APPLICATION_JSON)
+						.content(slot("logotipo.png", "image/png", 512, "PUBLIC")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.visibility").value("PRIVATE"));
+		verify(storage).presignUpload(eq(PRIVATE_BUCKET), anyString(), eq("image/png"), eq(512L), any(Duration.class));
+		verify(storage, never()).presignUpload(eq(PUBLIC_BUCKET), anyString(), anyString(), anyLong(), any(Duration.class));
+	}
+
+	@Test
+	void pendingUploadsArePerPersonLimited() throws Exception {
+		String busy = person(Set.of(UserRole.FLEET_MANAGER), user -> {
+		});
+		String other = person(Set.of(UserRole.FLEET_MANAGER), user -> {
+		});
+		givenUploadLinks();
+		for (int upload = 0; upload < MAXIMUM_PENDING_UPLOADS; upload++) {
+			requestSlot(busy, "doc.pdf", PDF_CONTENT.length);
+		}
+		mvc.perform(post("/api/v1/files/uploads").header(HttpHeaders.AUTHORIZATION, bearer(busy)).contentType(MediaType.APPLICATION_JSON)
+						.content(slot("doc.pdf", "application/pdf", 100, null)))
+				.andExpect(status().isUnprocessableContent())
+				.andExpect(jsonPath("$.detail").value("Tem demasiados envios por concluir. Envie os ficheiros que já pediu ou tente mais tarde."));
+		requestSlot(other, "doc.pdf", PDF_CONTENT.length);
 	}
 
 	@Test
@@ -145,7 +193,7 @@ class FileStorageTests extends SecurityTestSupport {
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.detail").value("O ficheiro ainda não foi enviado."));
 		when(storage.size(PRIVATE_BUCKET, objectKey)).thenReturn(Optional.of((long) PDF_CONTENT.length));
-		when(storage.read(PRIVATE_BUCKET, objectKey)).thenReturn(PDF_CONTENT);
+		when(storage.open(PRIVATE_BUCKET, objectKey)).thenAnswer(invocation -> new ByteArrayInputStream(PDF_CONTENT));
 		mvc.perform(get("/api/v1/files/{id}", fileId).header(HttpHeaders.AUTHORIZATION, bearer(subject)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("READY"))
@@ -157,7 +205,20 @@ class FileStorageTests extends SecurityTestSupport {
 				.andExpect(jsonPath("$.publicUrl").doesNotExist());
 		mvc.perform(get("/api/v1/files/{id}", fileId).header(HttpHeaders.AUTHORIZATION, bearer(subject)))
 				.andExpect(status().isOk());
-		verify(storage, times(1)).read(PRIVATE_BUCKET, objectKey);
+		verify(storage, times(1)).open(PRIVATE_BUCKET, objectKey);
+		verify(storage, never()).read(anyString(), anyString());
+	}
+
+	@Test
+	void confirmationRefusesToRunInsideADatabaseTransaction() throws Exception {
+		String subject = person(Set.of(UserRole.INDEPENDENT_DRIVER), user -> {
+		});
+		givenUploadLinks();
+		UUID fileId = UUID.fromString(requestSlot(subject, "doc.pdf", PDF_CONTENT.length).get("fileId").asString());
+		assertThatThrownBy(() -> transactions.execute(status -> confirmation.ready(fileId)))
+				.isInstanceOf(IllegalStateException.class);
+		verify(storage, never()).size(anyString(), anyString());
+		verify(storage, never()).delete(anyString(), anyString());
 	}
 
 	@Test
@@ -170,7 +231,7 @@ class FileStorageTests extends SecurityTestSupport {
 		String fileId = slot.get("fileId").asString();
 		String objectKey = slot.get("objectKey").asString();
 		when(storage.size(PRIVATE_BUCKET, objectKey)).thenReturn(Optional.of((long) disguised.length));
-		when(storage.read(PRIVATE_BUCKET, objectKey)).thenReturn(disguised);
+		when(storage.open(PRIVATE_BUCKET, objectKey)).thenAnswer(invocation -> new ByteArrayInputStream(disguised));
 		mvc.perform(get("/api/v1/files/{id}/download-url", fileId).header(HttpHeaders.AUTHORIZATION, bearer(subject)))
 				.andExpect(status().isUnprocessableContent())
 				.andExpect(jsonPath("$.detail").value("O conteúdo do ficheiro não corresponde ao formato PDF."));
@@ -290,6 +351,21 @@ class FileStorageTests extends SecurityTestSupport {
 				.hasMessage("Só é possível gerar cópias sem metadados de imagens JPG ou PNG.");
 	}
 
+	@Test
+	void imageWithHugeDimensionsIsRefusedBeforeDecoding() throws Exception {
+		String installer = person(Set.of(UserRole.INSTALLER), user -> {
+		});
+		UUID installerId = users.findAuthenticatedBySubject(installer).orElseThrow().getId();
+		byte[] bomb = pngDeclaring(10_000, 10_000);
+		String objectKey = fileStorage.newObjectKey(installerId, FileFormat.PNG);
+		UUID original = fileStorage.register(objectKey, FileVisibility.PRIVATE, "enorme.png", FileFormat.PNG, bomb, installerId);
+		when(storage.read(PRIVATE_BUCKET, objectKey)).thenReturn(bomb);
+		assertThatThrownBy(() -> sanitization.metadataFreeCopy(original, installerId))
+				.isInstanceOf(DomainRuleViolationException.class)
+				.hasMessage("A imagem é demasiado grande: o máximo é de 40 megapíxeis.");
+		verify(storage, never()).write(anyString(), anyString(), any(byte[].class), anyString());
+	}
+
 	private UUID storedPdf(String subject, String name) {
 		UUID userId = users.findAuthenticatedBySubject(subject).orElseThrow().getId();
 		return fileStorage.register(fileStorage.newObjectKey(userId, FileFormat.PDF), FileVisibility.PRIVATE, name, FileFormat.PDF, PDF_CONTENT, userId);
@@ -337,6 +413,19 @@ class FileStorageTests extends SecurityTestSupport {
 		withExif.write(payload);
 		withExif.write(jpeg, 2, jpeg.length - 2);
 		return withExif.toByteArray();
+	}
+
+	private static byte[] pngDeclaring(int width, int height) throws IOException {
+		ByteArrayOutputStream plain = new ByteArrayOutputStream();
+		ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", plain);
+		byte[] png = plain.toByteArray();
+		ByteBuffer header = ByteBuffer.wrap(png);
+		header.putInt(PNG_WIDTH_OFFSET, width);
+		header.putInt(PNG_WIDTH_OFFSET + Integer.BYTES, height);
+		CRC32 checksum = new CRC32();
+		checksum.update(png, PNG_HEADER_CHUNK_TYPE_OFFSET, PNG_HEADER_CHUNK_CHECKED_LENGTH);
+		header.putInt(PNG_HEADER_CHUNK_TYPE_OFFSET + PNG_HEADER_CHUNK_CHECKED_LENGTH, (int) checksum.getValue());
+		return png;
 	}
 
 	private static String sha256(byte[] content) throws Exception {

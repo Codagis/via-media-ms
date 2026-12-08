@@ -23,4 +23,6 @@ public interface StoredFileCustomRepository {
 
 	List<StoredFileDto> findPendingCreatedBefore(Instant limit, int maximumResults);
 
+	long countPendingUploadedSince(UUID uploaderId, Instant since);
+
 }

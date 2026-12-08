@@ -11,15 +11,15 @@ import com.br.backend.viamedia.storage.s3.PresignedRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
  * Envio de ficheiros em dois passos, sem o ficheiro passar pela API: o cliente pede o link assinado (formato e
  * tamanho conferidos), e a API regista logo o ficheiro como pendente e devolve o id; depois o cliente envia o
- * ficheiro diretamente para o armazenamento. A confirmação do conteúdo é feita na primeira utilização
- * ({@link FileConfirmationService}).
+ * ficheiro diretamente para o armazenamento. O envio vai sempre para o bucket privado, porque o conteúdo só é
+ * confirmado na primeira utilização ({@link FileConfirmationService}); cada pessoa tem um limite de envios por
+ * concluir.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -31,6 +31,8 @@ public class FileUploadService {
 
 	private static final String UPLOAD_METHOD = "PUT";
 
+	private static final FileVisibility UPLOAD_VISIBILITY = FileVisibility.PRIVATE;
+
 	private static final Pattern PATH_SEPARATORS = Pattern.compile(".*[/\\\\]");
 
 	private final StorageProperties properties;
@@ -41,15 +43,14 @@ public class FileUploadService {
 
 	public UploadSlotDto requestSlot(UploadSlotRequest request, AuthenticatedUser uploader) {
 		FileFormat format = FileFormat.declared(request.fileName(), request.contentType());
-		FileVisibility visibility = Optional.ofNullable(request.visibility()).orElse(FileVisibility.PRIVATE);
-		fileStorage.requireAllowedVisibility(format, visibility);
 		fileStorage.requireWithinLimit(request.sizeBytes());
-		String bucket = fileStorage.bucketFor(visibility);
+		fileStorage.requireRoomForPendingUploads(uploader.id());
+		String bucket = fileStorage.bucketFor(UPLOAD_VISIBILITY);
 		String objectKey = fileStorage.newObjectKey(uploader.id(), format);
 		PresignedRequest upload = storage.presignUpload(bucket, objectKey, format.getContentType(), request.sizeBytes(),
 				properties.uploadUrlLifespan());
-		UUID fileId = fileStorage.reserve(objectKey, visibility, originalName(request.fileName()), format, request.sizeBytes(), uploader.id());
-		return new UploadSlotDto(fileId, objectKey, visibility, UPLOAD_METHOD, upload.url(), upload.headers(), upload.expiresAt());
+		UUID fileId = fileStorage.reserve(objectKey, UPLOAD_VISIBILITY, originalName(request.fileName()), format, request.sizeBytes(), uploader.id());
+		return new UploadSlotDto(fileId, objectKey, UPLOAD_VISIBILITY, UPLOAD_METHOD, upload.url(), upload.headers(), upload.expiresAt());
 	}
 
 	private static String originalName(String fileName) {

@@ -221,7 +221,8 @@ Feitos **à parte e antes** das telas. Não são telas; são a base que todas us
 - **Estado:** ✅ feito (08/12/2026). Cloudflare R2 (S3) com link assinado de envio e de leitura, PDF, JPG, PNG e
   HEIC até 20 MB, cópia de fotos sem metadados (JPG e PNG) e ZIP de vários ficheiros. Envio em duas chamadas:
   o pedido do link já regista o ficheiro como pendente; a API confirma o conteúdo (formato real e SHA-256) na
-  primeira utilização. Falta na RNF-10: a limpeza agendada dos pendentes esquecidos. No front, `uploadFile` e o `FileField` no modo http; cada tela liga o `id` do ficheiro quando for
+  primeira utilização. O envio é sempre privado (o bucket público só recebe cópias publicadas pela API) e cada
+  pessoa tem até 20 envios por concluir em 24 h. Falta na RNF-10: a limpeza agendada dos pendentes esquecidos. No front, `uploadFile` e o `FileField` no modo http; cada tela liga o `id` do ficheiro quando for
   ligada à API.
 
 ### RNF-09 · Envio de notificações (e-mail, push e app)

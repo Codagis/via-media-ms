@@ -16,3 +16,4 @@ via-media:
     private-bucket: via-media-private
     public-bucket: via-media-public
     public-base-url: https://files.test
+    maximum-pending-uploads: 3

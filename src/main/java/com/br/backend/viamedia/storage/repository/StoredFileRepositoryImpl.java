@@ -101,4 +101,25 @@ public class StoredFileRepositoryImpl implements StoredFileCustomRepository {
 		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(StoredFileDto.class));
 	}
 
+	@Override
+	public long countPendingUploadedSince(UUID uploaderId, Instant since) {
+
+		String estadoPendente = StoredFileStatus.PENDING.name();
+
+		MapSqlParameterSource params = new MapSqlParameterSource()
+				.addValue("estadoPendente", estadoPendente)
+				.addValue("enviadoPor", uploaderId)
+				.addValue("criadoDesde", Timestamp.from(since));
+
+		String sql = """
+				SELECT COUNT(*)
+				FROM stored_file stf
+				WHERE stf.uploaded_by = :enviadoPor
+				  AND stf.status = :estadoPendente
+				  AND stf.created_at >= :criadoDesde
+				""";
+
+		return namedParameterJdbcTemplate.queryForObject(sql, params, Long.class);
+	}
+
 }

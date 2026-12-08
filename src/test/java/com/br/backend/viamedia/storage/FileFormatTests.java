@@ -50,7 +50,7 @@ class FileFormatTests {
 	@Test
 	void unconfiguredStorageRefusesOperations() {
 		StorageProperties empty = new StorageProperties(StorageProvider.CLOUDFLARE_R2, "", "auto", "", "", "", "", "", Duration.ofMinutes(10),
-				Duration.ofMinutes(5), DataSize.ofMegabytes(20), 100);
+				Duration.ofMinutes(5), DataSize.ofMegabytes(20), 100, 20, Duration.ofHours(24));
 		ObjectStorageClient client = new ObjectStorageClient(empty);
 		assertThat(empty.configured()).isFalse();
 		assertThatThrownBy(() -> client.presignUpload("bucket", "key", "application/pdf", 10, Duration.ofMinutes(1)))

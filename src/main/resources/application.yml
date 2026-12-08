@@ -101,3 +101,6 @@ via-media:
     download-url-lifespan: 5m
     maximum-file-size: 20MB
     maximum-archive-files: 100
+    # Envios por concluir (link pedido, ficheiro ainda não confirmado) que cada pessoa pode ter na janela abaixo.
+    maximum-pending-uploads: 20
+    pending-upload-window: 24h

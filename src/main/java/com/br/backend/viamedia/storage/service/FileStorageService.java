@@ -23,6 +23,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.UUID;
@@ -74,8 +75,11 @@ public class FileStorageService {
 				"O ficheiro excede o tamanho máximo de " + properties.maximumFileSize().toBytes() / BYTES_PER_MEGABYTE + " MB.");
 	}
 
-	public void requireAllowedVisibility(FileFormat format, FileVisibility visibility) {
-		DomainGuard.require(!visibility.isPubliclyReadable() || format.isSanitizable(), "Só imagens JPG ou PNG podem ser públicas.");
+	public void requireRoomForPendingUploads(UUID uploaderId) {
+		Instant windowStart = Instant.now().minus(properties.pendingUploadWindow());
+		long pendingUploads = files.countPendingUploadedSince(uploaderId, windowStart);
+		DomainGuard.require(pendingUploads < properties.maximumPendingUploads(),
+				"Tem demasiados envios por concluir. Envie os ficheiros que já pediu ou tente mais tarde.");
 	}
 
 	public UUID reserve(String objectKey, FileVisibility visibility, String originalName, FileFormat format, long declaredSizeBytes, UUID uploaderId) {
@@ -90,10 +94,10 @@ public class FileStorageService {
 		return transactions.execute(status -> files.save(new StoredFile(location, metadata, uploaderId)).getId());
 	}
 
-	public void markReady(UUID fileId, byte[] content) {
+	public void markReady(UUID fileId, long sizeBytes, Sha256Digest digest) {
 		transactions.executeWithoutResult(status -> files.findById(fileId)
 				.filter(file -> !file.isReady())
-				.ifPresent(file -> file.confirm(content.length, digestOf(content))));
+				.ifPresent(file -> file.confirm(sizeBytes, digest)));
 	}
 
 	public void forget(UUID fileId) {
@@ -151,13 +155,23 @@ public class FileStorageService {
 		return properties.canonicalUrl(bucket, objectKey);
 	}
 
-	private static Sha256Digest digestOf(byte[] content) {
+	public static MessageDigest newDigester() {
 		try {
-			return Sha256Digest.of(HexFormat.of().formatHex(MessageDigest.getInstance(DIGEST_ALGORITHM).digest(content)));
+			return MessageDigest.getInstance(DIGEST_ALGORITHM);
 		}
 		catch (NoSuchAlgorithmException exception) {
 			throw new IllegalStateException(exception);
 		}
+	}
+
+	public static Sha256Digest digestOf(MessageDigest digester) {
+		return Sha256Digest.of(HexFormat.of().formatHex(digester.digest()));
+	}
+
+	private static Sha256Digest digestOf(byte[] content) {
+		MessageDigest digester = newDigester();
+		digester.update(content);
+		return digestOf(digester);
 	}
 
 }

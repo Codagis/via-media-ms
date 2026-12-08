@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Via Media · Ficheiros (RNF-08)",
-    "description": "Envio de ficheiros para o Cloudflare R2 pela API.\n\n**Antes:**\n1. API a correr com as variáveis `STORAGE_*` configuradas.\n2. Na coleção, separador Authorization: **Get New Access Token** e entre com a sua conta da Via Media (o token dura poucos minutos).\n3. Em Variables, ajuste `fileName` e `contentType`.\n\n**Fluxo de envio:** 1 → 2 (o link de envio vale 10 min). O passo 1 já regista o ficheiro como pendente e guarda o id em fileId; o 3 confirma-o. Para o ZIP, repita 1 a 3 com um segundo ficheiro.",
+    "description": "Envio de ficheiros para o Cloudflare R2 pela API.\n\n**Antes:**\n1. API a correr com as variáveis `STORAGE_*` configuradas.\n2. Na coleção, separador Authorization: **Get New Access Token** e entre com a sua conta da Via Media (o token dura poucos minutos).\n3. Em Variables, ajuste `fileName` e `contentType`.\n\n**Fluxo de envio:** o envio vai sempre para o bucket privado; cada pessoa pode ter até 20 envios por concluir em 24 h. 1 → 2 (o link de envio vale 10 min). O passo 1 já regista o ficheiro como pendente e guarda o id em fileId; o 3 confirma-o. Para o ZIP, repita 1 a 3 com um segundo ficheiro.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -127,7 +127,7 @@
             "description": "A API confere o formato (PDF, JPG, PNG, HEIC) e o limite de 20 MB e regista o ficheiro como pendente e devolve o id e um link PUT assinado (10 min).\n\n**Troque `sizeBytes` pelo tamanho exato do ficheiro** (PowerShell: `(Get-Item \"C:\\\\caminho\\\\teste.pdf\").Length`).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"fileName\": \"{{fileName}}\",\n  \"contentType\": \"{{contentType}}\",\n  \"sizeBytes\": 0,\n  \"visibility\": \"PRIVATE\"\n}",
+              "raw": "{\n  \"fileName\": \"{{fileName}}\",\n  \"contentType\": \"{{contentType}}\",\n  \"sizeBytes\": 0\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -435,51 +435,6 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('422: tamanho recusado', () => pm.response.to.have.status(422));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "PDF público (422)",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/files/uploads",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "files",
-                "uploads"
-              ]
-            },
-            "description": "Só imagens JPG/PNG podem ser públicas.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"fileName\": \"doc.pdf\",\n  \"contentType\": \"application/pdf\",\n  \"sizeBytes\": 100,\n  \"visibility\": \"PUBLIC\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('422: público recusado', () => pm.response.to.have.status(422));"
                 ]
               }
             }

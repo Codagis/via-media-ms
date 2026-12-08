@@ -14,7 +14,8 @@ import java.util.Optional;
 
 /**
  * Configuração do armazenamento de ficheiros compatível com S3 (Cloudflare R2): endereço, credenciais, buckets
- * privado e público, validade dos links assinados e limites. Sem endereço, credenciais ou bucket privado, a API
+ * privado e público, validade dos links assinados e limites (tamanho, ficheiros por ZIP e envios por concluir de
+ * cada pessoa numa janela de tempo). Sem endereço, credenciais ou bucket privado, a API
  * arranca na mesma, mas recusa os envios com {@code storage_unavailable}.
  *
  * @author kauaferr0412
@@ -35,7 +36,9 @@ public record StorageProperties(
 		@NotNull Duration uploadUrlLifespan,
 		@NotNull Duration downloadUrlLifespan,
 		@NotNull DataSize maximumFileSize,
-		@Min(1) @Max(500) int maximumArchiveFiles) {
+		@Min(1) @Max(500) int maximumArchiveFiles,
+		@Min(1) @Max(1000) int maximumPendingUploads,
+		@NotNull Duration pendingUploadWindow) {
 
 	private static final String SECURE_SCHEME = "https://";
 
