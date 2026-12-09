@@ -267,6 +267,61 @@ Cloudflare R2 ou no Google Cloud Storage e registado em `stored_file`. As entida
 `FileReference`: duas colunas, `<nome>_file_id` (chave estrangeira para `stored_file`) e `<nome>_url`
 (link HTTPS do objeto). A base de dados garante que as duas existem sempre juntas.
 
+**Envio (RNF-08).** Duas chamadas, e o ficheiro nunca passa pela API:
+
+1. `POST /api/v1/files/uploads` com o nome, o tipo e o tamanho. A API confere o formato (PDF, JPG, PNG ou
+   HEIC) e o limite (20 MB), regista o ficheiro em `stored_file` como `PENDING` e devolve o `fileId` e um
+   link `PUT` assinado, válido 10 minutos, com os cabeçalhos a enviar. O envio vai **sempre para o bucket
+   privado**: nada fica público antes de a API validar o conteúdo.
+2. O browser ou a app envia o ficheiro diretamente para o R2 com esse link.
+
+Cada pessoa pode ter no máximo 20 envios por concluir nas últimas 24 horas (`maximum-pending-uploads` e
+`pending-upload-window`); acima disso, o pedido do link responde `422`.
+
+Depois, a tela envia o `fileId` no seu próprio pedido (documento, IBAN, foto). Na primeira utilização a API
+confirma o ficheiro (`FileConfirmationService.ready`): o objeto tem de estar no R2, o conteúdo tem de ser do
+formato declarado e o tamanho até 20 MB; calcula o SHA-256 e passa-o a `READY`. O conteúdo é lido em stream:
+só os primeiros bytes ficam em memória. Se ainda não foi enviado, responde `409`; se for inválido, apaga o
+objeto e o registo e responde `422`. Um ficheiro `PENDING` nunca é usado, e por isso o `GET /api/v1/files/{id}`
+devolve sempre `READY` (ou o erro). O `ready` lê e pode apagar objetos no R2, por isso **tem de ser chamado fora
+de uma transação**: as telas confirmam o ficheiro antes de abrirem a transação que grava, e o serviço recusa
+com `IllegalStateException` se for chamado dentro de uma. Os pendentes esquecidos (o cliente pediu o link e não enviou) saem com
+`StoredFileRepository.findPendingCreatedBefore`, que a limpeza agendada (RNF-10) vai usar.
+
+Para ler um ficheiro privado, `GET /api/v1/files/{id}/download-url` devolve um link assinado de 5 minutos.
+Vários ficheiros vêm num ZIP com `GET /api/v1/files/archive?ids=...&name=...` (até 100). O ZIP é enviado em
+streaming, já com a resposta `200`: se o R2 falhar a meio, o cliente recebe um ZIP incompleto (os ficheiros são
+todos confirmados antes de começar, por isso só uma falha do R2 o parte). Por agora cada
+ficheiro é lido por quem o enviou e pela equipa da Via Media; as telas que partilham ficheiros entre contas
+verificam o próprio acesso. As fotos para a marca são cópias sem metadados (`ImageSanitizationService`: só
+JPG e PNG, até 40 megapíxeis, por isso as fotos da instalação são enviadas em JPG). No front, o envio é `uploadFile`
+(`shared/api/files.ts`), usado pelo `FileField`.
+
+**Configurar o R2.** Sem endpoint, credenciais e bucket privado, a API arranca na mesma, mas os envios
+devolvem `503 storage_unavailable`.
+
+1. No Cloudflare, em R2, crie o bucket de desenvolvimento (ex.: `via-media-dev`) e, em *Manage API tokens*,
+   um token com *Object Read & Write* só para esse bucket.
+2. Ponha o endpoint (`https://<account-id>.r2.cloudflarestorage.com`), as chaves e o bucket em
+   `via-media.storage` no `application-dev.yml` (IntelliJ) ou em `STORAGE_*` no `.env` (Docker). Nunca no Git.
+3. Em *Settings > CORS policy* do bucket, deixe o front-end enviar e ler:
+
+```json
+[
+  {
+    "AllowedOrigins": ["http://localhost:5173"],
+    "AllowedMethods": ["PUT", "GET"],
+    "AllowedHeaders": ["content-type", "content-length"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+Em produção, troque a origem pelo domínio do site. O bucket público (`STORAGE_PUBLIC_BUCKET` e
+`STORAGE_PUBLIC_BASE_URL`) é opcional e só serve para imagens públicas, como logótipos. Ninguém envia
+diretamente para ele: quando houver a tela da marca própria, a API publica uma cópia sem metadados de uma
+imagem já confirmada.
+
 ### Auditoria automática
 
 Todas as tabelas têm gatilhos que gravam em `audit_change_log` cada `INSERT`, `UPDATE`, `DELETE` e

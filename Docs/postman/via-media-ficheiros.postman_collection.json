@@ -1,0 +1,494 @@
+{
+  "info": {
+    "name": "Via Media · Ficheiros (RNF-08)",
+    "description": "Envio de ficheiros para o Cloudflare R2 pela API.\n\n**Antes:**\n1. API a correr com as variáveis `STORAGE_*` configuradas.\n2. Na coleção, separador Authorization: **Get New Access Token** e entre com a sua conta da Via Media (o token dura poucos minutos).\n3. Em Variables, ajuste `fileName` e `contentType`.\n\n**Fluxo de envio:** o envio vai sempre para o bucket privado; cada pessoa pode ter até 20 envios por concluir em 24 h. 1 → 2 (o link de envio vale 10 min). O passo 1 já regista o ficheiro como pendente e guarda o id em fileId; o 3 confirma-o. Para o ZIP, repita 1 a 3 com um segundo ficheiro.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "via-media-swagger",
+        "type": "string"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+        "type": "string"
+      },
+      {
+        "key": "useBrowser",
+        "value": false,
+        "type": "boolean"
+      },
+      {
+        "key": "challengeAlgorithm",
+        "value": "S256",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "openid",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      },
+      {
+        "key": "tokenName",
+        "value": "Via Media",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "fileName",
+      "value": "teste.pdf"
+    },
+    {
+      "key": "contentType",
+      "value": "application/pdf"
+    },
+    {
+      "key": "uploadUrl",
+      "value": ""
+    },
+    {
+      "key": "objectKey",
+      "value": ""
+    },
+    {
+      "key": "fileId",
+      "value": ""
+    },
+    {
+      "key": "fileId2",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Envio e leitura",
+      "item": [
+        {
+          "name": "1. Pedir link de envio",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/files/uploads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "files",
+                "uploads"
+              ]
+            },
+            "description": "A API confere o formato (PDF, JPG, PNG, HEIC) e o limite de 20 MB e regista o ficheiro como pendente e devolve o id e um link PUT assinado (10 min).\n\n**Troque `sizeBytes` pelo tamanho exato do ficheiro** (PowerShell: `(Get-Item \"C:\\\\caminho\\\\teste.pdf\").Length`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"{{fileName}}\",\n  \"contentType\": \"{{contentType}}\",\n  \"sizeBytes\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: link de envio recebido', () => pm.response.to.have.status(200));",
+                  "const slot = pm.response.json();",
+                  "const previous = pm.collectionVariables.get('fileId');",
+                  "if (previous && previous !== slot.fileId) pm.collectionVariables.set('fileId2', previous);",
+                  "pm.collectionVariables.set('fileId', slot.fileId);",
+                  "pm.collectionVariables.set('uploadUrl', slot.url);",
+                  "pm.collectionVariables.set('objectKey', slot.objectKey);",
+                  "console.log('Ficheiro', slot.fileId, 'pendente. Link de envio válido até', slot.expiresAt, '- envie o ficheiro no passo 2 antes disso.');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Enviar o ficheiro para o R2",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "{{contentType}}"
+              }
+            ],
+            "url": {
+              "raw": "{{uploadUrl}}",
+              "host": [
+                "{{uploadUrl}}"
+              ]
+            },
+            "description": "Envio direto para o R2 com o link do passo 1. **Sem autenticação** (o link já vai assinado).\n\nEm Body > binary, escolha o ficheiro. O Content-Type tem de ser igual ao pedido no passo 1.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": ""
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: ficheiro enviado para o R2', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Consultar o ficheiro",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/files/{{fileId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "files",
+                "{{fileId}}"
+              ]
+            },
+            "description": "Primeira utilização do ficheiro: a API confirma que está no R2, confere o formato pelo conteúdo, calcula o SHA-256 e passa-o de PENDING a READY. Antes do passo 2 responde 409 \"O ficheiro ainda não foi enviado.\"."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: ficheiro confirmado (READY)', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().status).to.eql('READY');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Link de leitura",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/files/{{fileId}}/download-url",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "files",
+                "{{fileId}}",
+                "download-url"
+              ]
+            },
+            "description": "Link assinado de 5 minutos. Abra o `url` da resposta no browser para descarregar."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: link de leitura', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. ZIP de vários ficheiros",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/files/archive?ids={{fileId}},{{fileId2}}&name=teste",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "files",
+                "archive"
+              ],
+              "query": [
+                {
+                  "key": "ids",
+                  "value": "{{fileId}},{{fileId2}}"
+                },
+                {
+                  "key": "name",
+                  "value": "teste"
+                }
+              ]
+            },
+            "description": "Precisa de dois ficheiros registados (repita os passos 1 a 3 com outro ficheiro). Use **Send and Download** para gravar o .zip."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: ZIP gerado', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Casos de erro",
+      "item": [
+        {
+          "name": "Formato não aceite (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/files/uploads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "files",
+                "uploads"
+              ]
+            },
+            "description": "Formato fora de PDF, JPG, PNG e HEIC.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"programa.exe\",\n  \"contentType\": \"application/octet-stream\",\n  \"sizeBytes\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422: formato recusado', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tipo diferente da extensão (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/files/uploads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "files",
+                "uploads"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"foto.png\",\n  \"contentType\": \"image/jpeg\",\n  \"sizeBytes\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422: tipo recusado', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Acima de 20 MB (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/files/uploads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "files",
+                "uploads"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"grande.pdf\",\n  \"contentType\": \"application/pdf\",\n  \"sizeBytes\": 20971521\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422: tamanho recusado', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sem token (401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/files/uploads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "files",
+                "uploads"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"doc.pdf\",\n  \"contentType\": \"application/pdf\",\n  \"sizeBytes\": 100\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401: sem autenticação', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
