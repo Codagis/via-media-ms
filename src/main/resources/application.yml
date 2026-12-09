@@ -36,6 +36,8 @@ spring:
 
 server:
   shutdown: graceful
+  # Atrás de um proxy (nginx, Cloudflare), "native" para o IP do cliente vir do X-Forwarded-For.
+  forward-headers-strategy: ${FORWARD_HEADERS_STRATEGY:none}
   error:
     include-stacktrace: never
 
@@ -57,6 +59,16 @@ springdoc:
     enabled: false
 
 via-media:
+  rate-limit:
+    # Pedidos por IP em cada janela, nas rotas públicas que escrevem (cadastro e funil do cadastro).
+    window: ${RATE_LIMIT_WINDOW:1h}
+    signups: ${RATE_LIMIT_SIGNUPS:5}
+    funnel-events: ${RATE_LIMIT_FUNNEL_EVENTS:60}
+  bot-protection:
+    # Cloudflare Turnstile no cadastro público: desligado até haver as chaves do site.
+    enabled: ${TURNSTILE_ENABLED:false}
+    secret-key: ${TURNSTILE_SECRET_KEY:}
+    verify-uri: https://challenges.cloudflare.com/turnstile/v0/siteverify
   legal:
     # Versões em vigor dos termos de uso e da política de privacidade (gravadas em cada aceite).
     terms-version: ${LEGAL_TERMS_VERSION:2026-12}

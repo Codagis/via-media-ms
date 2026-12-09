@@ -28,6 +28,7 @@ import com.br.backend.viamedia.security.dto.KeycloakUserRepresentation;
 import com.br.backend.viamedia.security.enums.KeycloakRequiredAction;
 import com.br.backend.viamedia.security.keycloak.KeycloakAdminClient;
 import com.br.backend.viamedia.security.keycloak.KeycloakIntegrationException;
+import com.br.backend.viamedia.security.turnstile.TurnstileClient;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,6 +49,7 @@ import java.util.function.Supplier;
 /**
  * Cadastro público de uma empresa (T-00.02): agência, marca com contrato direto ou frota cria a conta sozinha.
  * <ol>
+ * <li>Confirma o anti-bot (Cloudflare Turnstile), quando está ligado.</li>
  * <li>Confere os dados: NIF com dígito de controlo e livre no tipo de conta, e-mail da empresa e do responsável
  * livres, plano ativo (agências e marcas diretas) e aceite dos termos. Os erros vêm por campo.</li>
  * <li>Cria a identidade do responsável no Keycloak, sem senha.</li>
@@ -86,6 +88,8 @@ public class SignupService {
 
 	private static final String PLAN_FIELD = "planId";
 
+	private static final String CAPTCHA_FIELD = "captchaToken";
+
 	private static final String EMAIL_TAKEN = "Já existe uma pessoa com este e-mail. Entre com ela ou recupere a senha.";
 
 	private final OrganizationRegistrationService organizations;
@@ -100,13 +104,18 @@ public class SignupService {
 
 	private final KeycloakAdminClient keycloak;
 
+	private final TurnstileClient turnstile;
+
 	private final TransactionTemplate transactions;
 
 	private final ApplicationEventPublisher events;
 
 	private final LegalProperties legal;
 
-	public SignupDto signUp(SignupRequest request) {
+	public SignupDto signUp(SignupRequest request, String remoteAddress) {
+		if (!turnstile.isHuman(request.captchaToken(), remoteAddress)) {
+			throw new InvalidFieldsException(Map.of(CAPTCHA_FIELD, "Confirme que não é um robô e tente de novo."));
+		}
 		CompanyRegistration company = validated(request);
 		EmailAddress holderEmail = company.manager().email();
 		String subject = createIdentity(company.manager().name(), holderEmail);
@@ -122,6 +131,7 @@ public class SignupService {
 			throw new InvalidFieldsException(Map.of(TYPE_FIELD, "O motorista independente regista-se na app da Via Media."));
 		}
 		OrganizationType organizationType = type.getOrganizationType();
+		boolean directBrand = Boolean.TRUE.equals(request.directBrand());
 		Map<String, String> problems = new LinkedHashMap<>();
 		Optional<TaxNumber> taxNumber = parsed(() -> TaxNumber.of(request.nif()));
 		report(problems, NIF_FIELD, taxNumber.isEmpty(), "NIF inválido: confira os algarismos.");
@@ -135,7 +145,7 @@ public class SignupService {
 		report(problems, EMAIL_FIELD, holderEmail.filter(email -> users.existsByEmail(email.value())).isPresent(), EMAIL_TAKEN);
 		Optional<PhoneNumber> phone = parsed(() -> PhoneNumber.of(request.phone()));
 		report(problems, PHONE_FIELD, phone.isEmpty(), "Telefone inválido.");
-		report(problems, DIRECT_BRAND_FIELD, request.directBrand() && organizationType != OrganizationType.AGENCY,
+		report(problems, DIRECT_BRAND_FIELD, directBrand && organizationType != OrganizationType.AGENCY,
 				"Só uma empresa de publicidade pode ser uma marca com contrato direto.");
 		Optional<UUID> planId = Optional.ofNullable(request.planId()).filter(chosen -> type.isPlanChosen());
 		report(problems, PLAN_FIELD, type.isPlanChosen() && planId.filter(plans::isSelectable).isEmpty(), "Escolha um dos planos disponíveis.");
@@ -145,7 +155,7 @@ public class SignupService {
 		PostalAddress address = new PostalAddress(request.address().strip(), request.postalCode(), request.district().strip(), request.municipality().strip());
 		ContactPerson manager = new ContactPerson(request.name().strip(), holderEmail.orElseThrow(), phone.orElseThrow());
 		return new CompanyRegistration(organizationType, request.companyName().strip(), taxNumber.orElseThrow(), companyEmail.orElseThrow(), address, manager,
-				request.directBrand(), planId);
+				directBrand, planId);
 	}
 
 	private String createIdentity(String name, EmailAddress email) {

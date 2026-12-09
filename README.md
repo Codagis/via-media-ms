@@ -273,6 +273,11 @@ Agência, marca com contrato direto (agência com `directBrand`) ou frota criam 
 
 A API nunca recebe a senha. Collection: `Docs/postman/via-media-cadastro-empresa.postman_collection.json`.
 
+**Proteção das rotas públicas.**
+- **Limite por IP:** 5 cadastros e 60 passos do funil por hora. Acima disso, `429 too_many_requests` com `Retry-After`. Configura-se em `via-media.rate-limit` (`RATE_LIMIT_*`). As contagens ficam em memória, em cada instância da API.
+- **Atrás de um proxy:** use `FORWARD_HEADERS_STRATEGY=native`, para a API ver o IP real do cliente.
+- **Anti-bot (Cloudflare Turnstile):** desligado por omissão. Para o ligar, use `TURNSTILE_ENABLED=true` com a chave secreta em `TURNSTILE_SECRET_KEY`. O front envia o token em `captchaToken`; um token recusado dá `422` em `fields.captchaToken`.
+
 ### Ficheiros na nuvem
 
 Todo o ficheiro enviado (logótipos, documentos, comprovativos, fotografias, XML SEPA) é gravado no

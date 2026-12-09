@@ -2,7 +2,7 @@
   "info": {
     "name": "Via Media · Cadastro de empresa (T-00.02)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Cadastro público de agência, marca direta ou frota. Não precisa de token.\n\n**Antes:** API e Keycloak a correr (`docker compose --profile app up -d`). Em Variables, ponha um NIF válido ainda não usado e e-mails novos. O e-mail de ativação chega ao Mailpit (http://localhost:8025).\n\n**Fluxo:** 1 → 2 → (3) → 4. O 1 guarda o id do primeiro plano em `planId`; o 2 guarda o id do funil em `trackId`; o 3 (opcional) regista um erro no formulário; o 4 cria a conta `PENDING`, dá o funil como concluído e envia o e-mail de ativação. Para repetir o fluxo, corra o 2 de novo (funil novo) e mude o NIF e os e-mails. Depois, o link do e-mail confirma o e-mail e define a senha."
+    "description": "Cadastro público de agência, marca direta ou frota. Não precisa de token.\n\n**Antes:** API e Keycloak a correr (`docker compose --profile app up -d`). Em Variables, ponha um NIF válido ainda não usado e e-mails novos. O e-mail de ativação chega ao Mailpit (http://localhost:8025).\n\n**Fluxo:** 1 → 2 → (3) → 4. O 1 guarda o id do primeiro plano em `planId`; o 2 guarda o id do funil em `trackId`; o 3 (opcional) regista um erro no formulário; o 4 cria a conta `PENDING`, dá o funil como concluído e envia o e-mail de ativação. Para repetir o fluxo, corra o 2 de novo (funil novo) e mude o NIF e os e-mails. Depois, o link do e-mail confirma o e-mail e define a senha.\n\n**Limites:** cada IP pode fazer 5 cadastros e 60 passos do funil por hora; acima disso a API responde 429. Com o anti-bot ligado (TURNSTILE_ENABLED), o cadastro precisa de `captchaToken`."
   },
   "variable": [
     {

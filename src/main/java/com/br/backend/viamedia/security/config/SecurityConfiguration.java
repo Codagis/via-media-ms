@@ -42,7 +42,8 @@ import java.util.List;
  * <li>só tokens Bearer (JWT RS256) validados pela {@link AccessTokenValidators}; sem sessões, cookies,
  * formulários nem autenticação básica, por isso o CSRF não se aplica;</li>
  * <li>a pessoa e os níveis de acesso vêm da base de dados a cada pedido;</li>
- * <li>sem sessão, só o cadastro público de empresas, o funil do cadastro e a lista de planos;</li>
+ * <li>sem sessão, só o cadastro público de empresas, o funil do cadastro e a lista de planos, com limite de pedidos
+ * por IP ({@link com.br.backend.viamedia.security.web.PublicRateLimitFilter});</li>
  * <li>segundo fator obrigatório para a equipa da Via Media e para quem o ativou;</li>
  * <li>cabeçalhos de segurança restritivos (HSTS, CSP, sem frames, sem referrer, sem cache).</li>
  * </ul>
@@ -55,7 +56,7 @@ import java.util.List;
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 @EnableMethodSecurity
-@EnableConfigurationProperties({ SecurityProperties.class, KeycloakProperties.class })
+@EnableConfigurationProperties({ SecurityProperties.class, KeycloakProperties.class, RateLimitProperties.class, BotProtectionProperties.class })
 public class SecurityConfiguration {
 
 	private static final String API_CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";

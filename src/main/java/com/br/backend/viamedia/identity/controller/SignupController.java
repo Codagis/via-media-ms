@@ -6,6 +6,7 @@ import com.br.backend.viamedia.identity.dto.SignupTrackDto;
 import com.br.backend.viamedia.identity.dto.SignupTrackRequest;
 import com.br.backend.viamedia.identity.service.SignupService;
 import com.br.backend.viamedia.identity.service.SignupTrackService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -17,8 +18,9 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 /**
  * Cadastro público de empresas (T-00.02) e o funil do cadastro. Não exige sessão: quem se regista ainda não tem
- * conta. A conta criada fica por validar e o responsável recebe por e-mail o link para confirmar o e-mail e definir
- * a senha; depois de entrar, lê a conta em {@code /api/v1/organizations/current}.
+ * conta, por isso têm limite de pedidos por IP e, no cadastro, o anti-bot quando está ligado. A conta criada fica
+ * por validar e o responsável recebe por e-mail o link para confirmar o e-mail e definir a senha; depois de entrar,
+ * lê a conta em {@code /api/v1/organizations/current}.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -36,8 +38,8 @@ public class SignupController {
 	private final SignupTrackService tracks;
 
 	@PostMapping
-	public ResponseEntity<SignupDto> signUp(@Valid @RequestBody SignupRequest request, UriComponentsBuilder uris) {
-		SignupDto created = signups.signUp(request);
+	public ResponseEntity<SignupDto> signUp(@Valid @RequestBody SignupRequest request, HttpServletRequest http, UriComponentsBuilder uris) {
+		SignupDto created = signups.signUp(request, http.getRemoteAddr());
 		return ResponseEntity.created(uris.path(CREATED_ACCOUNT_PATH).build().toUri()).body(created);
 	}
 

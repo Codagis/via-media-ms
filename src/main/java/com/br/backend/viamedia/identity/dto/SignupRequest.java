@@ -13,8 +13,9 @@ import java.util.UUID;
 /**
  * Cadastro público de uma empresa (T-00.02): o tipo (agência ou frota; a marca com contrato direto é uma agência
  * com {@code directBrand}), os dados da empresa, o responsável, o plano (só agências e marcas diretas), o aceite
- * dos termos e, opcionalmente, o id do registo do funil para o dar como concluído. Não há senha: o responsável
- * define-a no link de ativação que recebe por e-mail.
+ * dos termos, opcionalmente o id do registo do funil para o dar como concluído e o token do anti-bot (Cloudflare
+ * Turnstile, exigido só quando está ligado). Não há senha: o responsável define-a no link de ativação que recebe
+ * por e-mail.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -22,7 +23,7 @@ import java.util.UUID;
  */
 public record SignupRequest(
 		@NotNull(message = "Escolha o tipo de conta.") SignupFunnelType type,
-		boolean directBrand,
+		Boolean directBrand,
 		@NotBlank(message = "Indique o nome da empresa.") @Size(max = 200, message = "O nome tem no máximo 200 caracteres.") String companyName,
 		@NotBlank(message = "Indique o NIF.") @Pattern(regexp = "^[0-9]{9}$", message = "O NIF tem 9 algarismos.") String nif,
 		@NotBlank(message = "Indique o e-mail da empresa.") @Email(message = "E-mail inválido.") @Size(max = 254, message = "E-mail demasiado longo.") String companyEmail,
@@ -35,5 +36,6 @@ public record SignupRequest(
 		@NotBlank(message = "Indique o telefone.") @Pattern(regexp = "^\\+?[0-9\\s().-]{9,20}$", message = "Telefone inválido.") String phone,
 		UUID planId,
 		@AssertTrue(message = "Aceite os termos de uso e a política de privacidade para continuar.") boolean acceptedTerms,
-		UUID trackId) {
+		UUID trackId,
+		@Size(max = 2048, message = "Token de verificação inválido.") String captchaToken) {
 }
