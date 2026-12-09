@@ -37,3 +37,9 @@ via-media:
     # Cria a conta da plataforma e o primeiro administrador se ainda não existirem.
     # O e-mail de ativação chega ao Mailpit: http://localhost:8025
     enabled: true
+  storage:
+    # Bucket R2 de desenvolvimento (Cloudflare > R2 > Manage API tokens: token com Object Read & Write).
+    endpoint: https://<account-id>.r2.cloudflarestorage.com
+    access-key-id: altere-me
+    secret-access-key: altere-me
+    private-bucket: via-media-dev

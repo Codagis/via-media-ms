@@ -88,3 +88,23 @@ via-media:
     organization-email: ${VIA_MEDIA_PLATFORM_EMAIL:plataforma@viamedia.local}
     admin-name: ${VIA_MEDIA_ADMIN_NAME:Administração Via Media}
     admin-email: ${VIA_MEDIA_ADMIN_EMAIL:admin@viamedia.local}
+  storage:
+    # Armazenamento compatível com S3 (Cloudflare R2). Sem endpoint, credenciais e bucket privado, a API arranca
+    # mas os envios de ficheiros devolvem 503 storage_unavailable. Os segredos vêm do .env ou do application-dev.yml.
+    provider: CLOUDFLARE_R2
+    endpoint: ${STORAGE_ENDPOINT:}
+    region: ${STORAGE_REGION:auto}
+    access-key-id: ${STORAGE_ACCESS_KEY_ID:}
+    secret-access-key: ${STORAGE_SECRET_ACCESS_KEY:}
+    # Documentos, comprovativos e fotos: lidos só por link assinado.
+    private-bucket: ${STORAGE_PRIVATE_BUCKET:}
+    # Opcional: logótipos e marca branca, servidos pelo domínio público do bucket (https).
+    public-bucket: ${STORAGE_PUBLIC_BUCKET:}
+    public-base-url: ${STORAGE_PUBLIC_BASE_URL:}
+    upload-url-lifespan: 10m
+    download-url-lifespan: 5m
+    maximum-file-size: 20MB
+    maximum-archive-files: 100
+    # Envios por concluir (link pedido, ficheiro ainda não confirmado) que cada pessoa pode ter na janela abaixo.
+    maximum-pending-uploads: 20
+    pending-upload-window: 24h
