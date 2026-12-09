@@ -3,6 +3,7 @@ package com.br.backend.viamedia.locality.entity;
 import com.br.backend.viamedia.commons.entity.BaseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -20,7 +21,7 @@ import java.util.UUID;
  */
 @Entity
 @Immutable
-@Table(name = "municipality")
+@Table(name = "municipality", indexes = @Index(name = "ix_municipality_district", columnList = "district_id, position"))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Municipality extends BaseEntity {
