@@ -69,4 +69,44 @@ public class OrganizationRepositoryImpl implements OrganizationCustomRepository 
 		return namedParameterJdbcTemplate.queryForList(sql, params, UUID.class).stream().findFirst();
 	}
 
+	@Override
+	public boolean existsTaxNumber(OrganizationType type, String taxNumber) {
+
+		MapSqlParameterSource params = new MapSqlParameterSource()
+				.addValue("tipoOrganizacao", type.name())
+				.addValue("nif", taxNumber);
+
+		String sql = """
+				SELECT EXISTS (
+				    SELECT 1
+				    FROM organization org
+				    WHERE org.type = :tipoOrganizacao
+				      AND org.nif = :nif
+				)
+				""";
+
+		return Boolean.TRUE.equals(namedParameterJdbcTemplate.queryForObject(sql, params, Boolean.class));
+	}
+
+	@Override
+	public boolean existsCompanyEmail(String email) {
+
+		String tipoOrganizacaoAnunciante = OrganizationType.ADVERTISER.name();
+
+		MapSqlParameterSource params = new MapSqlParameterSource()
+				.addValue("tipoOrganizacaoAnunciante", tipoOrganizacaoAnunciante)
+				.addValue("email", email);
+
+		String sql = """
+				SELECT EXISTS (
+				    SELECT 1
+				    FROM organization org
+				    WHERE org.type <> :tipoOrganizacaoAnunciante
+				      AND lower(org.email) = lower(:email)
+				)
+				""";
+
+		return Boolean.TRUE.equals(namedParameterJdbcTemplate.queryForObject(sql, params, Boolean.class));
+	}
+
 }

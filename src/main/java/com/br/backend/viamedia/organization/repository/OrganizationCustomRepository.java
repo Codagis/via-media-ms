@@ -1,6 +1,7 @@
 package com.br.backend.viamedia.organization.repository;
 
 import com.br.backend.viamedia.organization.dto.OrganizationSummaryDto;
+import com.br.backend.viamedia.organization.enums.OrganizationType;
 
 import java.util.Optional;
 import java.util.UUID;
@@ -17,5 +18,9 @@ public interface OrganizationCustomRepository {
 	Optional<OrganizationSummaryDto> findSummary(UUID organizationId);
 
 	Optional<UUID> findPlatformId();
+
+	boolean existsTaxNumber(OrganizationType type, String taxNumber);
+
+	boolean existsCompanyEmail(String email);
 
 }

@@ -260,6 +260,19 @@ validações do token, a autorização por conta e o cliente da Admin API do Key
 | `notification` | Notificações, entregas por e-mail/push, dispositivos |
 | `audit` | Histórico automático de alterações de todas as tabelas, auditoria de negócio encadeada por hash, eventos, idempotência, tarefas |
 
+### Cadastro de empresa (T-00.02)
+
+Agência, marca com contrato direto (agência com `directBrand`) ou frota criam a conta sozinhas, sem token:
+
+- `GET /api/v1/plans`: planos que se podem escolher, com as funções de cada um.
+- `POST /api/v1/signup/track`: funil anónimo (começar e erros); a conclusão é feita pelo próprio cadastro.
+- `POST /api/v1/signup`: confere NIF (dígito de controlo, um por tipo de conta), e-mails livres, plano ativo e
+  aceite dos termos (erros por campo em `fields`); cria o responsável no Keycloak sem senha; grava a conta
+  `PENDING`, o responsável e o aceite dos termos com as versões de `via-media.legal`; envia o e-mail para
+  confirmar o e-mail e definir a senha; publica `OrganizationSignedUpEvent` para os avisos à Operações (RNF-09).
+
+A API nunca recebe a senha. Collection: `Docs/postman/via-media-cadastro-empresa.postman_collection.json`.
+
 ### Ficheiros na nuvem
 
 Todo o ficheiro enviado (logótipos, documentos, comprovativos, fotografias, XML SEPA) é gravado no

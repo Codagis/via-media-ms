@@ -57,6 +57,10 @@ springdoc:
     enabled: false
 
 via-media:
+  legal:
+    # Versões em vigor dos termos de uso e da política de privacidade (gravadas em cada aceite).
+    terms-version: ${LEGAL_TERMS_VERSION:2026-12}
+    privacy-version: ${LEGAL_PRIVACY_VERSION:2026-12}
   security:
     # Emissor exato dos tokens (URL pública do Keycloak) e onde obter as chaves (pode ser a rede interna).
     issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8180/realms/via-media}
