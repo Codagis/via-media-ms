@@ -77,7 +77,8 @@ services:
       KC_SMTP_PORT: "1025"
     volumes:
       - ./keycloak/realm:/opt/keycloak/data/import:ro
-      # Tema de login com a marca Via Media (o Keycloak guarda-o em cache: depois de alterar, reinicie o contentor).
+      # Tema de login com a marca Via Media. O Keycloak guarda-o em cache, e a cópia comprimida (gzip) dos CSS fica
+      # em data/tmp mesmo depois de reiniciar: depois de alterar, recrie o contentor (docker compose up -d --force-recreate keycloak).
       - ./keycloak/themes/via-media:/opt/keycloak/themes/via-media:ro
     ports:
       - "${KEYCLOAK_PORT:-8180}:8080"
