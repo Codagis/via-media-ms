@@ -2,7 +2,7 @@
   "info": {
     "name": "Via Media · Cadastro de empresa (T-00.02)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Cadastro público de agência, marca direta ou frota. Não precisa de token.\n\n**Antes:** API e Keycloak a correr (`docker compose --profile app up -d`). Em Variables, ponha um NIF válido ainda não usado e e-mails novos. O e-mail de ativação chega ao Mailpit (http://localhost:8025).\n\n**Fluxo:** 1 → 2 → 3. O 1 guarda o id do primeiro plano em `planId`; o 2 guarda o id do funil em `trackId`; o 3 cria a conta `PENDING`, dá o funil como concluído e envia o e-mail de ativação. Depois, o link do e-mail confirma o e-mail e define a senha."
+    "description": "Cadastro público de agência, marca direta ou frota. Não precisa de token.\n\n**Antes:** API e Keycloak a correr (`docker compose --profile app up -d`). Em Variables, ponha um NIF válido ainda não usado e e-mails novos. O e-mail de ativação chega ao Mailpit (http://localhost:8025).\n\n**Fluxo:** 1 → 2 → (3) → 4. O 1 guarda o id do primeiro plano em `planId`; o 2 guarda o id do funil em `trackId`; o 3 (opcional) regista um erro no formulário; o 4 cria a conta `PENDING`, dá o funil como concluído e envia o e-mail de ativação. Para repetir o fluxo, corra o 2 de novo (funil novo) e mude o NIF e os e-mails. Depois, o link do e-mail confirma o e-mail e define a senha."
   },
   "variable": [
     {
@@ -108,7 +108,36 @@
           ]
         },
         {
-          "name": "3. Criar a conta (agência)",
+          "name": "3. Funil: parou num erro (opcional)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signup/track",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signup",
+                "track"
+              ]
+            },
+            "description": "Opcional, antes de criar a conta: regista em que parte do formulário a pessoa encontrou erros. Pode repetir-se. Depois do passo 4 o registo fica concluído e este pedido passa a dar 422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{trackId}}\",\n  \"type\": \"AGENCY\",\n  \"step\": \"ERROR\",\n  \"errorGroup\": \"Dados da empresa\"\n}"
+            }
+          }
+        },
+        {
+          "name": "4. Criar a conta (agência)",
           "request": {
             "method": "POST",
             "header": [
@@ -146,35 +175,6 @@
               }
             }
           ]
-        },
-        {
-          "name": "Funil: parou num erro",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/signup/track",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "signup",
-                "track"
-              ]
-            },
-            "description": "Regista em que parte do formulário a pessoa encontrou erros. A conclusão (DONE) é feita pelo próprio cadastro.",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"id\": \"{{trackId}}\",\n  \"type\": \"AGENCY\",\n  \"step\": \"ERROR\",\n  \"errorGroup\": \"Dados da empresa\"\n}"
-            }
-          }
         }
       ]
     },
@@ -318,6 +318,35 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"type\": \"INDEPENDENT\",\n  \"directBrand\": false,\n  \"companyName\": \"Frota Exemplo, Lda.\",\n  \"nif\": \"{{nif}}\",\n  \"companyEmail\": \"{{companyEmail}}\",\n  \"address\": \"Rua do Exemplo 12\",\n  \"postalCode\": \"1000-100\",\n  \"district\": \"Lisboa\",\n  \"municipality\": \"Lisboa\",\n  \"name\": \"Rita Fonseca\",\n  \"email\": \"{{managerEmail}}\",\n  \"phone\": \"+351 912 345 678\",\n  \"acceptedTerms\": true,\n  \"trackId\": null\n}"
+            }
+          }
+        },
+        {
+          "name": "Funil depois de concluído (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signup/track",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signup",
+                "track"
+              ]
+            },
+            "description": "Depois do passo 4 o funil está concluído: não volta a «com erro».",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{trackId}}\",\n  \"type\": \"AGENCY\",\n  \"step\": \"ERROR\",\n  \"errorGroup\": \"Dados da empresa\"\n}"
             }
           }
         }
