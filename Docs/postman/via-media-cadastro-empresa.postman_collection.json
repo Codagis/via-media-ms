@@ -32,6 +32,74 @@
   ],
   "item": [
     {
+      "name": "Listas de referência",
+      "description": "Listas dos formulários, públicas e com cache de um dia.",
+      "item": [
+        {
+          "name": "Distritos e concelhos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/locations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "locations"
+              ]
+            },
+            "description": "Os 20 distritos e regiões autónomas, cada um com os seus concelhos (308 no total)."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('20 distritos', () => pm.expect(pm.response.json()).to.have.length(20));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Indicativos de telefone",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/phone-codes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "phone-codes"
+              ]
+            },
+            "description": "Indicativos de telefone, com Portugal primeiro."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('Portugal primeiro', () => pm.expect(pm.response.json()[0].isoCode).to.eql('PT'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Cadastro",
       "item": [
         {
