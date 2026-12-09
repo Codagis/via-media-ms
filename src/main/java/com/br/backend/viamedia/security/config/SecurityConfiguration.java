@@ -42,6 +42,8 @@ import java.util.List;
  * <li>só tokens Bearer (JWT RS256) validados pela {@link AccessTokenValidators}; sem sessões, cookies,
  * formulários nem autenticação básica, por isso o CSRF não se aplica;</li>
  * <li>a pessoa e os níveis de acesso vêm da base de dados a cada pedido;</li>
+ * <li>sem sessão, só o cadastro público de empresas, o funil do cadastro e a lista de planos, com limite de pedidos
+ * por IP ({@link com.br.backend.viamedia.security.web.PublicRateLimitFilter});</li>
  * <li>segundo fator obrigatório para a equipa da Via Media e para quem o ativou;</li>
  * <li>cabeçalhos de segurança restritivos (HSTS, CSP, sem frames, sem referrer, sem cache).</li>
  * </ul>
@@ -54,7 +56,7 @@ import java.util.List;
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
 @EnableMethodSecurity
-@EnableConfigurationProperties({ SecurityProperties.class, KeycloakProperties.class })
+@EnableConfigurationProperties({ SecurityProperties.class, KeycloakProperties.class, RateLimitProperties.class, BotProtectionProperties.class })
 public class SecurityConfiguration {
 
 	private static final String API_CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
@@ -65,6 +67,10 @@ public class SecurityConfiguration {
 	private static final String PERMISSIONS_POLICY = "accelerometer=(), camera=(), geolocation=(), gyroscope=(), microphone=(), payment=(), usb=()";
 
 	private static final String[] DOCUMENTATION = { "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**" };
+
+	private static final String[] PUBLIC_SIGNUP = { "/api/v1/signup", "/api/v1/signup/track" };
+
+	private static final String PUBLIC_PLANS = "/api/v1/plans";
 
 	private static final String[] HEALTH_PROBES = { "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness" };
 
@@ -98,6 +104,8 @@ public class SecurityConfiguration {
 						.requestMatchers(HttpMethod.GET, HEALTH_PROBES).permitAll()
 						.requestMatchers("/error").permitAll()
 						.requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
+						.requestMatchers(HttpMethod.POST, PUBLIC_SIGNUP).permitAll()
+						.requestMatchers(HttpMethod.GET, PUBLIC_PLANS).permitAll()
 						.requestMatchers("/actuator/**").access(platformStaff(accountAccess, UserRole.PLATFORM_ADMIN))
 						.requestMatchers("/api/v1/admin/**").access(platformStaff(accountAccess, UserRole.PLATFORM_ADMIN, UserRole.PLATFORM_OPS))
 						.anyRequest().access(accountAccess))

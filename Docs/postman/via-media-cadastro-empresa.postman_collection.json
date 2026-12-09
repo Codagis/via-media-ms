@@ -1,0 +1,356 @@
+{
+  "info": {
+    "name": "Via Media · Cadastro de empresa (T-00.02)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Cadastro público de agência, marca direta ou frota. Não precisa de token.\n\n**Antes:** API e Keycloak a correr (`docker compose --profile app up -d`). Em Variables, ponha um NIF válido ainda não usado e e-mails novos. O e-mail de ativação chega ao Mailpit (http://localhost:8025).\n\n**Fluxo:** 1 → 2 → (3) → 4. O 1 guarda o id do primeiro plano em `planId`; o 2 guarda o id do funil em `trackId`; o 3 (opcional) regista um erro no formulário; o 4 cria a conta `PENDING`, dá o funil como concluído e envia o e-mail de ativação. Para repetir o fluxo, corra o 2 de novo (funil novo) e mude o NIF e os e-mails. Depois, o link do e-mail confirma o e-mail e define a senha.\n\n**Limites:** cada IP pode fazer 5 cadastros e 60 passos do funil por hora; acima disso a API responde 429. Com o anti-bot ligado (TURNSTILE_ENABLED), o cadastro precisa de `captchaToken`."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "nif",
+      "value": "503004642"
+    },
+    {
+      "key": "companyEmail",
+      "value": "geral@publicidade-exemplo.pt"
+    },
+    {
+      "key": "managerEmail",
+      "value": "rita.fonseca@publicidade-exemplo.pt"
+    },
+    {
+      "key": "planId",
+      "value": ""
+    },
+    {
+      "key": "trackId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Cadastro",
+      "item": [
+        {
+          "name": "1. Planos disponíveis",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/plans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "plans"
+              ]
+            },
+            "description": "Planos não arquivados, do mais barato para o mais caro, com as funções de cada um."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const plans = pm.response.json();",
+                  "if (plans.length) pm.collectionVariables.set('planId', plans[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Começar o funil",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signup/track",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signup",
+                "track"
+              ]
+            },
+            "description": "Regista que alguém abriu o formulário. Devolve o id, a enviar nos passos seguintes e no cadastro.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"AGENCY\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('trackId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Funil: parou num erro (opcional)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signup/track",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signup",
+                "track"
+              ]
+            },
+            "description": "Opcional, antes de criar a conta: regista em que parte do formulário a pessoa encontrou erros. Pode repetir-se. Depois do passo 4 o registo fica concluído e este pedido passa a dar 422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{trackId}}\",\n  \"type\": \"AGENCY\",\n  \"step\": \"ERROR\",\n  \"errorGroup\": \"Dados da empresa\"\n}"
+            }
+          }
+        },
+        {
+          "name": "4. Criar a conta (agência)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signup"
+              ]
+            },
+            "description": "Cria a conta por validar e o responsável no Keycloak e envia o e-mail de ativação. Marca direta: directBrand true. Frota: type FLEET, sem planId.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"AGENCY\",\n  \"directBrand\": false,\n  \"companyName\": \"Publicidade Exemplo, Lda.\",\n  \"nif\": \"{{nif}}\",\n  \"companyEmail\": \"{{companyEmail}}\",\n  \"address\": \"Rua do Exemplo 12\",\n  \"postalCode\": \"1000-100\",\n  \"district\": \"Lisboa\",\n  \"municipality\": \"Lisboa\",\n  \"name\": \"Rita Fonseca\",\n  \"email\": \"{{managerEmail}}\",\n  \"phone\": \"+351 912 345 678\",\n  \"planId\": \"{{planId}}\",\n  \"acceptedTerms\": true,\n  \"trackId\": \"{{trackId}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "pm.test('PENDING', () => pm.expect(pm.response.json().approval).to.eql('PENDING'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Casos de erro",
+      "item": [
+        {
+          "name": "NIF inválido (422, fields.nif)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signup"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"FLEET\",\n  \"directBrand\": false,\n  \"companyName\": \"Frota Exemplo, Lda.\",\n  \"nif\": \"123456780\",\n  \"companyEmail\": \"{{companyEmail}}\",\n  \"address\": \"Rua do Exemplo 12\",\n  \"postalCode\": \"1000-100\",\n  \"district\": \"Lisboa\",\n  \"municipality\": \"Lisboa\",\n  \"name\": \"Rita Fonseca\",\n  \"email\": \"{{managerEmail}}\",\n  \"phone\": \"+351 912 345 678\",\n  \"acceptedTerms\": true,\n  \"trackId\": null\n}"
+            }
+          }
+        },
+        {
+          "name": "NIF já registado no mesmo tipo (422, fields.nif)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signup"
+              ]
+            },
+            "description": "Repita depois do passo 3, com o mesmo NIF.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"AGENCY\",\n  \"directBrand\": false,\n  \"companyName\": \"Publicidade Exemplo, Lda.\",\n  \"nif\": \"{{nif}}\",\n  \"companyEmail\": \"{{companyEmail}}\",\n  \"address\": \"Rua do Exemplo 12\",\n  \"postalCode\": \"1000-100\",\n  \"district\": \"Lisboa\",\n  \"municipality\": \"Lisboa\",\n  \"name\": \"Rita Fonseca\",\n  \"email\": \"{{managerEmail}}\",\n  \"phone\": \"+351 912 345 678\",\n  \"planId\": \"{{planId}}\",\n  \"acceptedTerms\": true,\n  \"trackId\": null\n}"
+            }
+          }
+        },
+        {
+          "name": "Sem aceitar os termos (400, fields.acceptedTerms)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signup"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"FLEET\",\n  \"directBrand\": false,\n  \"companyName\": \"Frota Exemplo, Lda.\",\n  \"nif\": \"{{nif}}\",\n  \"companyEmail\": \"{{companyEmail}}\",\n  \"address\": \"Rua do Exemplo 12\",\n  \"postalCode\": \"1000-100\",\n  \"district\": \"Lisboa\",\n  \"municipality\": \"Lisboa\",\n  \"name\": \"Rita Fonseca\",\n  \"email\": \"{{managerEmail}}\",\n  \"phone\": \"+351 912 345 678\",\n  \"acceptedTerms\": false,\n  \"trackId\": null\n}"
+            }
+          }
+        },
+        {
+          "name": "Agência sem plano (422, fields.planId)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signup"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"AGENCY\",\n  \"directBrand\": false,\n  \"companyName\": \"Publicidade Exemplo, Lda.\",\n  \"nif\": \"{{nif}}\",\n  \"companyEmail\": \"{{companyEmail}}\",\n  \"address\": \"Rua do Exemplo 12\",\n  \"postalCode\": \"1000-100\",\n  \"district\": \"Lisboa\",\n  \"municipality\": \"Lisboa\",\n  \"name\": \"Rita Fonseca\",\n  \"email\": \"{{managerEmail}}\",\n  \"phone\": \"+351 912 345 678\",\n  \"planId\": null,\n  \"acceptedTerms\": true,\n  \"trackId\": null\n}"
+            }
+          }
+        },
+        {
+          "name": "Motorista independente (422, fields.type)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signup"
+              ]
+            },
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"INDEPENDENT\",\n  \"directBrand\": false,\n  \"companyName\": \"Frota Exemplo, Lda.\",\n  \"nif\": \"{{nif}}\",\n  \"companyEmail\": \"{{companyEmail}}\",\n  \"address\": \"Rua do Exemplo 12\",\n  \"postalCode\": \"1000-100\",\n  \"district\": \"Lisboa\",\n  \"municipality\": \"Lisboa\",\n  \"name\": \"Rita Fonseca\",\n  \"email\": \"{{managerEmail}}\",\n  \"phone\": \"+351 912 345 678\",\n  \"acceptedTerms\": true,\n  \"trackId\": null\n}"
+            }
+          }
+        },
+        {
+          "name": "Funil depois de concluído (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signup/track",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signup",
+                "track"
+              ]
+            },
+            "description": "Depois do passo 4 o funil está concluído: não volta a «com erro».",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{trackId}}\",\n  \"type\": \"AGENCY\",\n  \"step\": \"ERROR\",\n  \"errorGroup\": \"Dados da empresa\"\n}"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -260,6 +260,24 @@ validações do token, a autorização por conta e o cliente da Admin API do Key
 | `notification` | Notificações, entregas por e-mail/push, dispositivos |
 | `audit` | Histórico automático de alterações de todas as tabelas, auditoria de negócio encadeada por hash, eventos, idempotência, tarefas |
 
+### Cadastro de empresa (T-00.02)
+
+Agência, marca com contrato direto (agência com `directBrand`) ou frota criam a conta sozinhas, sem token:
+
+- `GET /api/v1/plans`: planos que se podem escolher, com as funções de cada um.
+- `POST /api/v1/signup/track`: funil anónimo (começar e erros); a conclusão é feita pelo próprio cadastro.
+- `POST /api/v1/signup`: confere NIF (dígito de controlo, um por tipo de conta), e-mails livres, plano ativo e
+  aceite dos termos (erros por campo em `fields`); cria o responsável no Keycloak sem senha; grava a conta
+  `PENDING`, o responsável e o aceite dos termos com as versões de `via-media.legal`; envia o e-mail para
+  confirmar o e-mail e definir a senha; publica `OrganizationSignedUpEvent` para os avisos à Operações (RNF-09).
+
+A API nunca recebe a senha. Collection: `Docs/postman/via-media-cadastro-empresa.postman_collection.json`.
+
+**Proteção das rotas públicas.**
+- **Limite por IP:** 5 cadastros e 60 passos do funil por hora. Acima disso, `429 too_many_requests` com `Retry-After`. Configura-se em `via-media.rate-limit` (`RATE_LIMIT_*`). As contagens ficam em memória, em cada instância da API.
+- **Atrás de um proxy:** use `FORWARD_HEADERS_STRATEGY=native`, para a API ver o IP real do cliente.
+- **Anti-bot (Cloudflare Turnstile):** desligado por omissão. Para o ligar, use `TURNSTILE_ENABLED=true` com a chave secreta em `TURNSTILE_SECRET_KEY`. O front envia o token em `captchaToken`; um token recusado dá `422` em `fields.captchaToken`.
+
 ### Ficheiros na nuvem
 
 Todo o ficheiro enviado (logótipos, documentos, comprovativos, fotografias, XML SEPA) é gravado no

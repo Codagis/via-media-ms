@@ -1,6 +1,7 @@
 package com.br.backend.viamedia.commons.web;
 
 import com.br.backend.viamedia.commons.exception.DomainRuleViolationException;
+import com.br.backend.viamedia.commons.exception.InvalidFieldsException;
 import com.br.backend.viamedia.commons.exception.ResourceConflictException;
 import com.br.backend.viamedia.commons.exception.ResourceNotFoundException;
 import jakarta.validation.ConstraintViolation;
@@ -36,7 +37,8 @@ import java.util.stream.Collectors;
  * Converte as exceções da aplicação em respostas RFC 9457 com código estável. Erros inesperados são
  * registados no log com o id do pedido e devolvidos sem detalhes internos. Os erros tratados pelo próprio
  * Spring (JSON inválido, método ou tipo de conteúdo não suportado, endereço inexistente) também recebem
- * código e textos em português, e os campos inválidos vêm em {@code fields}, com a mensagem de cada um.
+ * código e textos em português, e os campos inválidos vêm em {@code fields}, com a mensagem de cada um (também
+ * nas regras de negócio de campos concretos, como um NIF já registado).
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -72,6 +74,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(DomainRuleViolationException.class)
 	ProblemDetail domainRule(DomainRuleViolationException exception) {
 		return Problems.of(HttpStatus.UNPROCESSABLE_CONTENT, "domain_rule_violation", "Regra de negócio não cumprida", exception.getMessage());
+	}
+
+	@ExceptionHandler(InvalidFieldsException.class)
+	ProblemDetail fieldRule(InvalidFieldsException exception) {
+		ProblemDetail problem = domainRule(exception);
+		problem.setProperty(FIELDS_PROPERTY, exception.getFields());
+		return problem;
 	}
 
 	@ExceptionHandler(ResourceNotFoundException.class)

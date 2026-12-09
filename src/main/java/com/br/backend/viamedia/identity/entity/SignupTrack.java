@@ -49,19 +49,17 @@ public class SignupTrack extends AuditableEntity {
 	}
 
 	public void fail(String errorGroup) {
-		requireOpen();
-		this.lastStep = SignupStep.ERROR;
+		this.lastStep = lastStep.transitionTo(SignupStep.ERROR);
 		this.errorGroup = DomainGuard.maxLength(errorGroup, 80, "O grupo de erro");
 	}
 
 	public void complete(UUID organizationId) {
-		requireOpen();
-		this.lastStep = SignupStep.DONE;
+		this.lastStep = lastStep.transitionTo(SignupStep.DONE);
 		this.organizationId = DomainGuard.notNull(organizationId, "A organização criada");
 	}
 
-	private void requireOpen() {
-		DomainGuard.require(lastStep != SignupStep.DONE, "O registo já foi concluído.");
+	public boolean isOpen() {
+		return !lastStep.isTerminal();
 	}
 
 }

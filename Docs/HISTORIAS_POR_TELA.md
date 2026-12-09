@@ -319,7 +319,7 @@ Cada processo é feito **junto da tela indicada**, pela mesma pessoa.
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| Público | `/cadastro` · Web | P1 | ⬜ | RNF-03, RNF-05, RNF-09 |
+| Público | `/cadastro` · Web | P1 | ✅ | RNF-03, RNF-05, RNF-09 |
 
 **Origem:** US-02.01, US-22.01 (aceite dos termos), E17 (escolha do plano)
 
@@ -343,6 +343,14 @@ Cada processo é feito **junto da tela indicada**, pela mesma pessoa.
 2. Dado um cadastro válido, então a conta fica `PENDING`, o responsável recebe o e-mail de ativação e a conta
    aparece em T-08.02.
 3. Sem aceitar os termos, o cadastro não avança.
+
+- **Estado:** ✅ back-end feito (08/12/2026). `GET /plans`, `POST /signup` e `POST /signup/track` públicos;
+  conta `PENDING`, responsável no Keycloak sem senha (e-mail de ativação), aceite dos termos com versão, data e
+  hora (`terms_acceptance`) e `OrganizationSignedUpEvent` pronto para o aviso à Operações quando a RNF-09 existir.
+  As rotas públicas têm limite de pedidos por IP e anti-bot (Turnstile, desligado até haver chave).
+  O IBAN sai do cadastro (envia-se depois, com os documentos). Falta: o front passar a este contrato
+  (sem senha, com distrito, concelho e aceite dos termos) e o bloqueio de campanhas e reservas para contas
+  `PENDING`, quando esses endpoints existirem.
 
 ---
 

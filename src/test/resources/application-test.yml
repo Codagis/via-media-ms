@@ -9,6 +9,9 @@ via-media:
     web-redirect-uri: https://app.test
   bootstrap:
     enabled: false
+  rate-limit:
+    signups: 1000
+    funnel-events: 1000
   storage:
     endpoint: https://storage.test
     access-key-id: test-access-key
