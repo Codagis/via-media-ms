@@ -36,8 +36,9 @@ import java.util.UUID;
 
 /**
  * Pessoa com acesso à plataforma, sempre ligada a uma organização. Guarda os dados de contacto, os
- * níveis de acesso, o estado da conta (ativa, suspensa ou bloqueada), a ligação ao fornecedor de
- * identidade e, conforme o perfil, o cargo na equipa da Via Media ou o pagamento de carro próprio.
+ * níveis de acesso, o estado da conta (ativa, suspensa, bloqueada ou encerrada), a ligação ao fornecedor de
+ * identidade, as preferências de notificação e, conforme o perfil, o cargo na equipa da Via Media ou o
+ * pagamento de carro próprio. Ao encerrar a conta, os dados pessoais são anonimizados e o NIF fica (dado fiscal).
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -56,6 +57,8 @@ import java.util.UUID;
 				@Index(name = "ix_user_status", columnList = "status, created_at DESC")
 		})
 public class User extends AuditableEntity {
+
+	public static final String CLOSED_NAME = "Conta encerrada";
 
 	@Column(name = "organization_id", nullable = false)
 	private UUID organizationId;
@@ -94,6 +97,15 @@ public class User extends AuditableEntity {
 	@Column(name = "mfa_changed_at")
 	private Instant mfaChangedAt;
 
+	@Column(name = "notify_new_campaigns", nullable = false)
+	private boolean notifyNewCampaigns = true;
+
+	@Column(name = "notify_marketing", nullable = false)
+	private boolean notifyMarketing = true;
+
+	@Column(name = "closed_at")
+	private Instant closedAt;
+
 	@Getter(AccessLevel.NONE)
 	@ElementCollection(fetch = FetchType.EAGER)
 	@CollectionTable(
@@ -131,6 +143,39 @@ public class User extends AuditableEntity {
 		this.taxNumber = taxNumber;
 	}
 
+	public void changeContact(String name, PhoneNumber phone) {
+		this.name = DomainGuard.maxLength(DomainGuard.notBlank(name, "O nome").strip(), 150, "O nome");
+		this.phone = DomainGuard.notNull(phone, "O telefone");
+	}
+
+	public void changeEmail(EmailAddress email) {
+		this.email = DomainGuard.notNull(email, "O e-mail");
+	}
+
+	public void changeNotificationPreferences(boolean newCampaigns, boolean marketing) {
+		this.notifyNewCampaigns = newCampaigns;
+		this.notifyMarketing = marketing;
+	}
+
+	/**
+	 * Encerra a conta a pedido da própria pessoa: deixa de ter acesso, perde a ligação ao Keycloak e fica sem os
+	 * dados pessoais (nome, e-mail, telefone, IBAN do carro próprio). O NIF fica, porque é um dado fiscal.
+	 */
+	public void close() {
+		DomainGuard.require(!isPlatformStaff(), "A conta da equipa da Via Media é encerrada pela administração.");
+		this.status = status.transitionTo(UserStatus.CLOSED);
+		this.statusReason = null;
+		this.closedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		this.name = CLOSED_NAME;
+		this.email = EmailAddress.of("encerrada-" + getId() + "@conta-encerrada.invalid");
+		this.phone = null;
+		this.externalSubject = null;
+		this.mfaEnabled = false;
+		this.notifyNewCampaigns = false;
+		this.notifyMarketing = false;
+		stopUsingOwnCar();
+	}
+
 	public void linkIdentity(String externalSubject) {
 		DomainGuard.require(this.externalSubject == null, "A pessoa já está ligada a uma identidade.");
 		this.externalSubject = DomainGuard.maxLength(externalSubject, 255, "O identificador externo");
@@ -163,8 +208,13 @@ public class User extends AuditableEntity {
 		this.mfaChangedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 	}
 
-	public void disableMfa() {
+	/** A equipa da Via Media tem o segundo fator sempre ligado: não o pode desligar. */
+	public void requireOptionalMfa() {
 		DomainGuard.require(!isPlatformStaff(), "O segundo fator é obrigatório para a equipa da Via Media.");
+	}
+
+	public void disableMfa() {
+		requireOptionalMfa();
 		this.mfaEnabled = false;
 		this.mfaChangedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
 	}

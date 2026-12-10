@@ -187,6 +187,16 @@ public class Organization extends AuditableEntity {
 		this.manager = manager;
 	}
 
+	/**
+	 * Conta do motorista independente encerrada: o nome, o e-mail e o gerente eram os da própria pessoa e deixam de
+	 * existir. O NIF, o IBAN e os pagamentos ficam, porque são dados fiscais (10 anos).
+	 */
+	public void anonymize(String name, EmailAddress email) {
+		DomainGuard.require(type == OrganizationType.INDEPENDENT, "Só a conta do motorista independente é anonimizada com a pessoa.");
+		rename(name);
+		changeContacts(email, null, null);
+	}
+
 	public void approve(UUID reviewer) {
 		this.review = review.approve(reviewer);
 	}

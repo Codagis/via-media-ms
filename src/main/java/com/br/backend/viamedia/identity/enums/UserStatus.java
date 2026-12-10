@@ -8,7 +8,8 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Situação da conta de uma pessoa. Suspensa não entra; bloqueada entra só para ver o histórico, os pendentes e recorrer.
+ * Situação da conta de uma pessoa. Suspensa não entra; bloqueada entra só para ver o histórico, os pendentes e recorrer;
+ * encerrada (a pedido da própria pessoa) não entra e fica sem dados pessoais.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -22,12 +23,15 @@ public enum UserStatus implements LifecycleEnum<UserStatus> {
 
 	SUSPENDED("Suspensa", "Sem acesso até ser reativada.", false, false),
 
-	BLOCKED("Bloqueada", "Entra apenas para consultar e recorrer.", true, false);
+	BLOCKED("Bloqueada", "Entra apenas para consultar e recorrer.", true, false),
+
+	CLOSED("Encerrada", "Encerrada a pedido da própria pessoa: sem acesso e sem dados pessoais.", false, false);
 
 	private static final Map<UserStatus, Set<UserStatus>> TRANSITIONS = Map.ofEntries(
-			Map.entry(ACTIVE, Set.of(SUSPENDED, BLOCKED)),
+			Map.entry(ACTIVE, Set.of(SUSPENDED, BLOCKED, CLOSED)),
 			Map.entry(SUSPENDED, Set.of(ACTIVE, BLOCKED)),
-			Map.entry(BLOCKED, Set.of(ACTIVE)));
+			Map.entry(BLOCKED, Set.of(ACTIVE, CLOSED)),
+			Map.entry(CLOSED, Set.of()));
 
 	private final String label;
 

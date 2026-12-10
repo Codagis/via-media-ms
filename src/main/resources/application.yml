@@ -69,6 +69,17 @@ via-media:
     enabled: ${TURNSTILE_ENABLED:false}
     secret-key: ${TURNSTILE_SECRET_KEY:}
     verify-uri: https://challenges.cloudflare.com/turnstile/v0/siteverify
+  retention:
+    # Limpeza RGPD (PA-12): corre todos os dias às 03:30 (hora de Lisboa) e apaga em lotes.
+    enabled: ${RETENTION_ENABLED:true}
+    cron: ${RETENTION_CRON:0 30 3 * * *}
+    # Pontos de GPS detalhados, contados do fim da campanha (os km agregados ficam).
+    gps-points: 90d
+    # Fotos da instalação e da remoção, contadas do fim da campanha.
+    photos: 365d
+    # Cartão de Cidadão e documento do gerente, contados do encerramento da conta (nas contas ativas ficam).
+    identity-documents: 365d
+    batch-size: 500
   legal:
     # Versões em vigor dos termos de uso e da política de privacidade (gravadas em cada aceite).
     terms-version: ${LEGAL_TERMS_VERSION:2026-12}

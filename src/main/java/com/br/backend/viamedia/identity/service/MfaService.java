@@ -68,7 +68,12 @@ public class MfaService {
 		transactions.executeWithoutResult(status -> users.getRequired(principal.id()).enableMfa());
 	}
 
+	/**
+	 * Primeiro a regra da equipa da Via Media (422, mesmo sem login recente), depois o login recente com o código
+	 * (401 step_up_required).
+	 */
 	private void disable(AuthenticatedUser principal) {
+		users.getRequired(principal.id()).requireOptionalMfa();
 		requireRecentSecondFactor(principal);
 		transactions.executeWithoutResult(status -> users.getRequired(principal.id()).disableMfa());
 		keycloak.cancelAction(principal.subject(), KeycloakRequiredAction.CONFIGURE_TOTP);
