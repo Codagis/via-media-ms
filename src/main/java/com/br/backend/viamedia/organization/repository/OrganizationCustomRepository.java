@@ -1,8 +1,10 @@
 package com.br.backend.viamedia.organization.repository;
 
+import com.br.backend.viamedia.organization.dto.AccountRequirementRowDto;
 import com.br.backend.viamedia.organization.dto.OrganizationSummaryDto;
 import com.br.backend.viamedia.organization.enums.OrganizationType;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,5 +24,7 @@ public interface OrganizationCustomRepository {
 	boolean existsTaxNumber(OrganizationType type, String taxNumber);
 
 	boolean existsCompanyEmail(String email);
+
+	List<AccountRequirementRowDto> findPendingRequirements(UUID organizationId);
 
 }

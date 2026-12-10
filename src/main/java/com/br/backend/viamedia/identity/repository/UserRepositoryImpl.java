@@ -5,6 +5,7 @@ import com.br.backend.viamedia.identity.dto.UserProfileDto;
 import com.br.backend.viamedia.identity.dto.UserSearchFilter;
 import com.br.backend.viamedia.identity.dto.UserSummaryDto;
 import com.br.backend.viamedia.identity.enums.UserRole;
+import com.br.backend.viamedia.organization.enums.AccountApproval;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -53,6 +54,7 @@ public class UserRepositoryImpl implements UserCustomRepository {
 				    usr.name name,
 				    usr.email email,
 				    usr.status status,
+				    usr.status_reason statusReason,
 				    COALESCE((
 				        SELECT STRING_AGG(rol.role, :separadorCodigosNivelAcesso ORDER BY rol.role)
 				        FROM user_role rol
@@ -67,15 +69,19 @@ public class UserRepositoryImpl implements UserCustomRepository {
 	}
 
 	@Override
-	public Optional<UserProfileDto> findProfile(UUID userId) {
+	public Optional<UserProfileDto> findProfile(UUID userId, String termsVersion, String privacyVersion) {
 
 		String separadorCodigosNivelAcesso = ",";
 		String semNiveisAcesso = "";
+		String contaRecusada = AccountApproval.REJECTED.name();
 
 		MapSqlParameterSource params = new MapSqlParameterSource()
 				.addValue("userId", userId)
 				.addValue("separadorCodigosNivelAcesso", separadorCodigosNivelAcesso)
-				.addValue("semNiveisAcesso", semNiveisAcesso);
+				.addValue("semNiveisAcesso", semNiveisAcesso)
+				.addValue("contaRecusada", contaRecusada)
+				.addValue("versaoTermosEmVigor", termsVersion)
+				.addValue("versaoPrivacidadeEmVigor", privacyVersion);
 
 		String sql = """
 				SELECT
@@ -86,12 +92,23 @@ public class UserRepositoryImpl implements UserCustomRepository {
 				    org.id organizationId,
 				    org.name organizationName,
 				    org.type organizationType,
+				    org.approval approval,
+				    CASE WHEN org.approval = :contaRecusada THEN org.approval_note END approvalNote,
+				    org.direct_brand directBrand,
 				    COALESCE((
 				        SELECT STRING_AGG(rol.role, :separadorCodigosNivelAcesso ORDER BY rol.role)
 				        FROM user_role rol
 				        WHERE rol.user_id = usr.id
 				    ), :semNiveisAcesso) roles,
 				    usr.status status,
+				    usr.status_reason statusReason,
+				    NOT EXISTS (
+				        SELECT 1
+				        FROM terms_acceptance tac
+				        WHERE tac.user_id = usr.id
+				          AND tac.terms_version = :versaoTermosEmVigor
+				          AND tac.privacy_version = :versaoPrivacidadeEmVigor
+				    ) termsAcceptanceRequired,
 				    usr.mfa_enabled mfaEnabled,
 				    usr.last_login_at lastLoginAt,
 				    usr.created_at createdAt

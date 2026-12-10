@@ -424,7 +424,7 @@ envia-se depois de entrar. Falta: a criação dos convites (T-05.03 e administra
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| Todos | Faixa e página de estado em todas as áreas · Web e app | P1 | 🟡 | T-00.01 |
+| Todos | Faixa e página de estado em todas as áreas · Web e app | P1 | ✅ | T-00.01 |
 
 **Origem:** US-01.07, US-02.05 (ver o motivo e corrigir), US-06.01 (marca ainda não validada),
 US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos termos)
@@ -443,6 +443,14 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 2. Dado uma conta bloqueada, quando tenta alterar algo fora do perfil, então a tela não deixa e a API
    devolve `403 account_blocked`.
 3. Dado uma conta recusada, então vê o motivo e consegue reenviar.
+
+**Estado do back-end:** feito.
+- `GET /api/v1/me` traz `approval`, `approvalNote` (só na recusada), `statusReason` e `termsAcceptanceRequired`.
+- `GET /api/v1/me/account-status` mostra o que falta enviar.
+- `POST /api/v1/organizations/current/resubmission` pede nova análise de uma conta recusada.
+- `GET /api/v1/me/blocked-account` e `POST /api/v1/me/account-alerts/{id}/seen` servem a página da conta bloqueada.
+- `POST /api/v1/me/terms-acceptance` aceita a nova versão dos termos.
+- A conta suspensa recebe `401 account_suspended` com o motivo no `detail`.
 
 ---
 

@@ -1,10 +1,10 @@
 package com.br.backend.viamedia.security.authentication;
 
+import com.br.backend.viamedia.identity.dto.AuthenticatedUserDto;
 import com.br.backend.viamedia.identity.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
-import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -16,7 +16,8 @@ import java.util.stream.Stream;
 /**
  * Converte um token validado na pessoa autenticada. A cada pedido lê a conta pelo {@code sub} (índice
  * único): os níveis de acesso e o estado vêm sempre da base de dados, por isso uma suspensão ou uma
- * mudança de permissões vale de imediato, sem esperar que o token expire.
+ * mudança de permissões vale de imediato, sem esperar que o token expire. Uma conta suspensa é recusada com o motivo
+ * da suspensão.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -34,12 +35,11 @@ public class UserAuthenticationConverter implements Converter<Jwt, AbstractAuthe
 
 	@Override
 	public AbstractAuthenticationToken convert(Jwt jwt) {
-		AuthenticatedUser user = users.findAuthenticatedBySubject(jwt.getSubject())
-				.map(account -> AuthenticatedUser.from(account, jwt))
-				.orElseThrow(AccountNotProvisionedException::new);
-		if (!user.status().isSignInAllowed()) {
-			throw new DisabledException("A conta está suspensa.");
+		AuthenticatedUserDto account = users.findAuthenticatedBySubject(jwt.getSubject()).orElseThrow(AccountNotProvisionedException::new);
+		if (!account.getStatus().isSignInAllowed()) {
+			throw new AccountSuspendedException(account.getStatusReason());
 		}
+		AuthenticatedUser user = AuthenticatedUser.from(account, jwt);
 		return new UserAuthenticationToken(user, jwt, authorities(user));
 	}
 

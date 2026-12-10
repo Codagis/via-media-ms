@@ -2,6 +2,7 @@ package com.br.backend.viamedia.identity.service;
 
 import com.br.backend.viamedia.commons.dto.PageResponse;
 import com.br.backend.viamedia.commons.exception.ResourceNotFoundException;
+import com.br.backend.viamedia.identity.config.LegalProperties;
 import com.br.backend.viamedia.identity.dto.UserProfileDto;
 import com.br.backend.viamedia.identity.dto.UserSearchFilter;
 import com.br.backend.viamedia.identity.dto.UserSummaryDto;
@@ -27,8 +28,10 @@ public class UserQueryService {
 
 	private final UserRepository users;
 
+	private final LegalProperties legal;
+
 	public UserProfileDto profile(UUID userId) {
-		return users.findProfile(userId).orElseThrow(() -> new ResourceNotFoundException("Pessoa não encontrada."));
+		return users.findProfile(userId, legal.termsVersion(), legal.privacyVersion()).orElseThrow(() -> new ResourceNotFoundException("Pessoa não encontrada."));
 	}
 
 	public PageResponse<UserSummaryDto> search(UserSearchFilter filter, Pageable page) {

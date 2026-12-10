@@ -22,7 +22,7 @@ public interface UserCustomRepository {
 
 	Optional<AuthenticatedUserDto> findAuthenticatedBySubject(String externalSubject);
 
-	Optional<UserProfileDto> findProfile(UUID userId);
+	Optional<UserProfileDto> findProfile(UUID userId, String termsVersion, String privacyVersion);
 
 	Page<UserSummaryDto> search(UserSearchFilter filter, Pageable pageable);
 
