@@ -44,6 +44,8 @@ import java.util.List;
  * <li>a pessoa e os níveis de acesso vêm da base de dados a cada pedido;</li>
  * <li>sem sessão, só o cadastro público de empresas, o funil do cadastro e a lista de planos, com limite de pedidos
  * por IP ({@link com.br.backend.viamedia.security.web.PublicRateLimitFilter});</li>
+ * <li>sem sessão, também abrir e aceitar um link de convite ou de ativação de conta: o token do link é a prova do
+ * convite;</li>
  * <li>segundo fator obrigatório para a equipa da Via Media e para quem o ativou;</li>
  * <li>cabeçalhos de segurança restritivos (HSTS, CSP, sem frames, sem referrer, sem cache).</li>
  * </ul>
@@ -71,6 +73,10 @@ public class SecurityConfiguration {
 	private static final String[] PUBLIC_SIGNUP = { "/api/v1/signup", "/api/v1/signup/track" };
 
 	private static final String PUBLIC_PLANS = "/api/v1/plans";
+
+	private static final String[] PUBLIC_INVITATIONS = { "/api/v1/invitations/*", "/api/v1/account-invites/*" };
+
+	private static final String[] PUBLIC_INVITATION_ACCEPTANCE = { "/api/v1/invitations/*/accept", "/api/v1/account-invites/*/accept" };
 
 	private static final String[] HEALTH_PROBES = { "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness" };
 
@@ -106,6 +112,8 @@ public class SecurityConfiguration {
 						.requestMatchers(HttpMethod.OPTIONS, "/api/**").permitAll()
 						.requestMatchers(HttpMethod.POST, PUBLIC_SIGNUP).permitAll()
 						.requestMatchers(HttpMethod.GET, PUBLIC_PLANS).permitAll()
+						.requestMatchers(HttpMethod.GET, PUBLIC_INVITATIONS).permitAll()
+						.requestMatchers(HttpMethod.POST, PUBLIC_INVITATION_ACCEPTANCE).permitAll()
 						.requestMatchers("/actuator/**").access(platformStaff(accountAccess, UserRole.PLATFORM_ADMIN))
 						.requestMatchers("/api/v1/admin/**").access(platformStaff(accountAccess, UserRole.PLATFORM_ADMIN, UserRole.PLATFORM_OPS))
 						.anyRequest().access(accountAccess))

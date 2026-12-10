@@ -392,7 +392,7 @@ ficam também pendentes de validação.
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| Convidados | `/convite/:token`, `/ativar/:token` · Web e app | P1 | ⬜ | T-00.01 |
+| Convidados | `/convite/:token`, `/ativar/:token` · Web e app | P1 | ✅ | T-00.01 |
 
 **Origem:** US-03.02 (lado do motorista), US-02.03 (lado de quem ativa), US-02.04 (lado do convidado)
 
@@ -406,6 +406,10 @@ ficam também pendentes de validação.
 1. Dado um link válido, quando o motorista se regista, então entra como `FLEET_DRIVER` ligado à frota.
 2. Dado um link expirado ou já usado, então vê o aviso e não consegue registar-se.
 3. Dado uma conta criada pela Via Media, quando o responsável ativa, então entra já com a conta `APPROVED`.
+
+**Estado do back-end:** feito (`GET`/`POST /api/v1/invitations/{token}` e `/api/v1/account-invites/{token}`). Sem
+senha na API: o Keycloak envia o e-mail para a definir. O comprovativo do IBAN do motorista com carro próprio
+envia-se depois de entrar. Falta: a criação dos convites (T-05.03 e administração) e o front passar a este contrato.
 
 ---
 

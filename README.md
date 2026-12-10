@@ -278,6 +278,23 @@ A API nunca recebe a senha. Collection: `Docs/postman/via-media-cadastro-empresa
 - **Atrás de um proxy:** use `FORWARD_HEADERS_STRATEGY=native`, para a API ver o IP real do cliente.
 - **Anti-bot (Cloudflare Turnstile):** desligado por omissão. Para o ligar, use `TURNSTILE_ENABLED=true` com a chave secreta em `TURNSTILE_SECRET_KEY`. O front envia o token em `captchaToken`; um token recusado dá `422` em `fields.captchaToken`.
 
+### Registo por convite (T-00.04)
+
+Sem token: o token do link é a prova do convite. Cada link é de um só uso; um link inexistente dá `404`, e um link
+expirado, usado ou cancelado dá `409` com `code` `invitation_expired`, `invitation_used` ou `invitation_cancelled`.
+
+- `GET /api/v1/invitations/{token}` e `POST /api/v1/invitations/{token}/accept`: o motorista convidado pela frota
+  regista-se como `FLEET_DRIVER` dessa frota. Com carro próprio, o IBAN fica `PENDING` para a frota validar; o
+  comprovativo envia-se depois de entrar.
+- `GET /api/v1/account-invites/{token}` e `POST /api/v1/account-invites/{token}/accept`: a conta criada pela Via
+  Media nasce `APPROVED` com o responsável; a equipa entra na conta da Via Media com os acessos do convite; o
+  instalador fica ligado à empresa de publicidade que o convidou.
+
+A API nunca recebe a senha: no fim, o Keycloak envia o e-mail para confirmar o e-mail e definir a senha. Os avisos
+saem como `FleetDriverJoinedEvent` e `AccountActivatedEvent` (RNF-09). Os convites ainda não são criados pela API
+(T-05.03 e administração): para testar, use `Docs/postman/convites-dev.sql` e a collection
+`Docs/postman/via-media-convites.postman_collection.json`.
+
 ### Ficheiros na nuvem
 
 Todo o ficheiro enviado (logótipos, documentos, comprovativos, fotografias, XML SEPA) é gravado no

@@ -13,8 +13,9 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 
 /**
- * Pagamento de um motorista de frota que usa carro próprio: o valor mensal que a frota lhe repassa e o
- * IBAN onde recebe, com o comprovativo guardado na nuvem e o estado da validação desse IBAN.
+ * Pagamento de um motorista de frota que usa carro próprio: o valor mensal que a frota lhe repassa (definido pela
+ * frota; fica vazio quando o motorista se regista pelo convite) e o IBAN onde recebe, com o comprovativo guardado na
+ * nuvem (enviado depois de entrar, quando o registo foi pelo convite) e o estado da validação desse IBAN.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -39,7 +40,6 @@ public record OwnCarPayout(
 		String ibanNote) {
 
 	public OwnCarPayout {
-		DomainGuard.notNull(monthlyAmount, "O valor mensal");
 		DomainGuard.notNull(iban, "O IBAN");
 		DomainGuard.notNull(ibanStatus, "O estado do IBAN");
 		ibanNote = DomainGuard.optionalMaxLength(ibanNote, 500, "A nota do IBAN");

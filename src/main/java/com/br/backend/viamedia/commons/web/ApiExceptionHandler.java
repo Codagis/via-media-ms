@@ -2,6 +2,7 @@ package com.br.backend.viamedia.commons.web;
 
 import com.br.backend.viamedia.commons.exception.DomainRuleViolationException;
 import com.br.backend.viamedia.commons.exception.InvalidFieldsException;
+import com.br.backend.viamedia.commons.exception.LinkUnavailableException;
 import com.br.backend.viamedia.commons.exception.ResourceConflictException;
 import com.br.backend.viamedia.commons.exception.ResourceNotFoundException;
 import jakarta.validation.ConstraintViolation;
@@ -86,6 +87,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(ResourceNotFoundException.class)
 	ProblemDetail notFound(ResourceNotFoundException exception) {
 		return Problems.of(HttpStatus.NOT_FOUND, "not_found", "Recurso não encontrado", exception.getMessage());
+	}
+
+	@ExceptionHandler(LinkUnavailableException.class)
+	ProblemDetail linkUnavailable(LinkUnavailableException exception) {
+		return Problems.of(HttpStatus.CONFLICT, exception.getCode(), "Link indisponível", exception.getMessage());
 	}
 
 	@ExceptionHandler(ResourceConflictException.class)
