@@ -276,7 +276,7 @@ Cada processo é feito **junto da tela indicada**, pela mesma pessoa.
 | **PA-09** | **Reputação** de 0 a 100: começa em 50; +1 por campanha concluída sem reclamação; −10 por no-show; −5 por desistência antes da instalação; −15 por desistência durante a campanha | T-08.12 | US-21.04 |
 | **PA-10** | **Verificação antifraude de documentos** (serviço externo; sem contrato, tudo vai para revisão manual) | T-08.05 | US-05.02 |
 | **PA-11** | **Lembrete da lista de modelos**: avisar a Administração 30 dias após a última atualização | T-08.06 | US-04.05 |
-| **PA-12** | **Limpeza de dados (RGPD)**: pontos de GPS após 90 dias, fotos e documentos de identificação após 1 ano, dados fiscais guardados 10 anos | T-01.01 | US-22.04 |
+| **PA-12** | **Limpeza de dados (RGPD)**: pontos de GPS 90 dias após o fim da campanha (os km agregados ficam); fotos da instalação e da remoção 1 ano após o fim da campanha; Cartão de Cidadão e documento do gerente 1 ano após o **encerramento da conta** (nas contas ativas ficam); certificado de matrícula, certidão permanente e dados fiscais ficam sempre (10 anos) | T-01.01 | US-22.04 |
 
 ---
 
@@ -461,7 +461,7 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| Todos | `/perfil` · Web e app | P1 | 🟡 | T-00.01 |
+| Todos | `/perfil` · Web e app | P1 | ✅ | T-00.01 |
 
 **Origem:** US-01.03, US-01.04, US-01.05, US-01.06, US-19.03, US-22.02, US-22.03 (+ PA-12)
 
@@ -489,6 +489,16 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
    (`401 step_up_required`).
 3. Dado um membro da equipa Via Media, então a opção de desligar o segundo fator não aparece e a API devolve `422`.
 4. Dado campanhas em curso, quando pede o encerramento, então é recusado com o motivo.
+
+**Estado do back-end:** feito.
+- `PUT /api/v1/me/contact`: o nome e o telefone.
+- O e-mail muda no Keycloak (`kc_action=UPDATE_EMAIL`) e passa para a conta no primeiro pedido com o novo e-mail
+  confirmado.
+- A equipa da Via Media recebe `422` ao desligar o segundo fator, antes do `401 step_up_required`.
+- `GET/PUT /api/v1/me/notification-preferences`.
+- `GET /api/v1/me/data-export`.
+- `POST /api/v1/me/account-closure`.
+- A limpeza RGPD (PA-12) corre todos os dias.
 
 ---
 

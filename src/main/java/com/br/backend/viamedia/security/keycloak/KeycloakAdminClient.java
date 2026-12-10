@@ -80,6 +80,10 @@ public class KeycloakAdminClient {
 		return call(() -> client.get().uri("/users/{id}", subject).retrieve().body(KeycloakUserRepresentation.class));
 	}
 
+	public void rename(String subject, String name) {
+		update(subject, KeycloakUserRepresentation.named(name));
+	}
+
 	public void setEnabled(String subject, boolean enabled) {
 		update(subject, KeycloakUserRepresentation.enabled(enabled));
 	}

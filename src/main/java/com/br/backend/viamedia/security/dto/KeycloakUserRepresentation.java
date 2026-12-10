@@ -24,6 +24,10 @@ public record KeycloakUserRepresentation(String id, String username, String emai
 				requiredActions.stream().map(Enum::name).toList());
 	}
 
+	public static KeycloakUserRepresentation named(String name) {
+		return new KeycloakUserRepresentation(null, null, null, name, null, null, null, null);
+	}
+
 	public static KeycloakUserRepresentation enabled(boolean enabled) {
 		return new KeycloakUserRepresentation(null, null, null, null, null, enabled, null, null);
 	}

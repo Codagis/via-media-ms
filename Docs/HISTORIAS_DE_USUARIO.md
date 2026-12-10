@@ -1836,8 +1836,11 @@ multa.
 
 **Requisitos (padrão)**
 - Pontos de GPS detalhados: 90 dias após o fim da campanha (os km agregados ficam).
-- Fotos e documentos de identificação: 1 ano após o fim da última campanha ou o encerramento da conta.
-- Dados fiscais: 10 anos.
+- Fotos da instalação e da remoção: 1 ano após o fim da campanha (as de danos registados e as de pagamento ficam).
+- Documentos de identificação (Cartão de Cidadão e documento do gerente): 1 ano após o encerramento da conta. Nas
+  contas ativas ficam, porque são o que validou a conta (decisão de 10/12/2026).
+- Ficam sempre: o certificado de matrícula (é do carro), a certidão permanente (é da empresa) e os dados fiscais
+  (10 anos).
 
 ---
 

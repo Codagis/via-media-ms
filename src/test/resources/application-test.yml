@@ -9,6 +9,8 @@ via-media:
     web-redirect-uri: https://app.test
   bootstrap:
     enabled: false
+  retention:
+    enabled: false
   rate-limit:
     signups: 1000
     funnel-events: 1000

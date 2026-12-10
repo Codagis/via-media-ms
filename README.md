@@ -332,6 +332,41 @@ Collection: `Docs/postman/via-media-motorista-independente.postman_collection.js
 
 Collection: `Docs/postman/via-media-estado-da-conta.postman_collection.json`.
 
+### O meu perfil e segurança (T-01.01)
+
+- `PUT /api/v1/me/contact` (`{ "name", "phone" }`): o nome (até 150) e o telefone com o indicativo e 9 a 12 algarismos
+  (`+351 912345678`). O nome muda também no Keycloak. Devolve o perfil, como o `GET /api/v1/me`.
+- **E-mail:** muda no Keycloak, com a confirmação no novo endereço. O front abre o login com `kc_action=UPDATE_EMAIL`. No
+  primeiro pedido com um token que traga o novo e-mail confirmado (`email_verified`), a conta da Via Media passa a
+  usá-lo. No `compose.yaml`, o Keycloak arranca com `KC_FEATURES: update-email`, e o realm tem a ação «Update Email»
+  ligada.
+- **Segundo fator:** `GET/PUT /api/v1/me/security/mfa`. Para a equipa da Via Media, desligar dá `422` mesmo sem login
+  recente; para os outros, sem login com o código há menos de 5 min dá `401 step_up_required`.
+- `GET/PUT /api/v1/me/notification-preferences`: só `NEW_CAMPAIGNS` e `MARKETING` se podem desligar
+  (`{ "newCampaigns", "marketing" }`). O `ProfileService.wantsNotification` diz aos avisos (RNF-09) se seguem.
+- `GET /api/v1/me/data-export`: ficheiro JSON com o perfil, os veículos, as campanhas, os pagamentos e os consentimentos.
+- `POST /api/v1/me/account-closure` (`{ "confirmed": true }`):
+  - é recusado (`422`) com campanhas em curso ou pagamentos pendentes;
+  - anonimiza a pessoa e, no motorista independente, também a conta;
+  - mantém o NIF, o IBAN da conta e os pagamentos (dados fiscais, 10 anos);
+  - apaga a identidade no Keycloak e publica `AccountClosedEvent`.
+
+  Quando a pessoa é a última da organização, contam também as campanhas e os pagamentos da organização.
+
+Collection: `Docs/postman/via-media-perfil-e-seguranca.postman_collection.json`.
+
+### Limpeza RGPD (PA-12)
+
+`DataRetentionJob` corre todos os dias às 03:30 (hora de Lisboa) e apaga, em lotes:
+
+- os pontos de GPS 90 dias após o fim da campanha (os km por dia e por concelho ficam);
+- as fotos da instalação e da remoção 1 ano após o fim da campanha (as de danos registados e as de pagamento ficam);
+- o Cartão de Cidadão e o documento do gerente 1 ano após o encerramento da conta (nas contas ativas ficam).
+
+Com as fotos e os documentos, apaga também os ficheiros no armazenamento. O certificado de matrícula, a certidão
+permanente e os dados fiscais ficam sempre. Os prazos e a hora estão em `via-media.retention`. Para desligar a limpeza,
+use `RETENTION_ENABLED=false` (nos testes já está desligada).
+
 ### Listas de referência (distritos, concelhos e indicativos)
 
 Públicas e sem token, porque o cadastro também as usa. O browser guarda-as em cache durante um dia
