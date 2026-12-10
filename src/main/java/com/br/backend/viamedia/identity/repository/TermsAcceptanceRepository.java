@@ -12,5 +12,5 @@ import java.util.UUID;
  * @version 1.0.0
  * @since 08/12/2026
  */
-public interface TermsAcceptanceRepository extends JpaRepository<TermsAcceptance, UUID> {
+public interface TermsAcceptanceRepository extends JpaRepository<TermsAcceptance, UUID>, TermsAcceptanceCustomRepository {
 }

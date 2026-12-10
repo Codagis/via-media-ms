@@ -195,6 +195,10 @@ public class Organization extends AuditableEntity {
 		this.review = review.reject(reviewer, reason);
 	}
 
+	public void resubmit() {
+		this.review = review.resubmit();
+	}
+
 	public boolean isApproved() {
 		return review.isApproved();
 	}

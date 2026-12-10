@@ -2,6 +2,7 @@ package com.br.backend.viamedia.identity.dto;
 
 import com.br.backend.viamedia.identity.enums.UserRole;
 import com.br.backend.viamedia.identity.enums.UserStatus;
+import com.br.backend.viamedia.organization.enums.AccountApproval;
 import com.br.backend.viamedia.organization.enums.OrganizationType;
 import lombok.Data;
 
@@ -10,7 +11,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Perfil da pessoa autenticada: dados pessoais, conta a que pertence, níveis de acesso e estado do segundo fator. Preenchido pelo {@code BeanPropertyRowMapper} a partir dos aliases da consulta.
+ * Perfil da pessoa autenticada: dados pessoais, conta a que pertence, níveis de acesso e estado do segundo fator.
+ * Traz também o estado da conta para a faixa de aviso: a validação da conta ({@code approval}, com o motivo só quando
+ * recusada), o motivo do bloqueio ({@code statusReason}) e se falta aceitar a versão em vigor dos termos de uso e da
+ * política de privacidade ({@code termsAcceptanceRequired}). Preenchido pelo {@code BeanPropertyRowMapper} a partir
+ * dos aliases da consulta.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -33,9 +38,19 @@ public class UserProfileDto {
 
 	private OrganizationType organizationType;
 
+	private AccountApproval approval;
+
+	private String approvalNote;
+
+	private boolean directBrand;
+
 	private List<UserRole> roles;
 
 	private UserStatus status;
+
+	private String statusReason;
+
+	private boolean termsAcceptanceRequired;
 
 	private boolean mfaEnabled;
 

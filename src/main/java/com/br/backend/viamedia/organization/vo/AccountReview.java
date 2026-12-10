@@ -13,7 +13,8 @@ import java.util.UUID;
 
 /**
  * Validação de uma conta pela Via Media: estado (pendente, aprovada ou recusada), nota da decisão e
- * quem decidiu e quando. Cada decisão produz uma nova instância imutável.
+ * quem decidiu e quando. Cada decisão produz uma nova instância imutável. Uma conta recusada pode corrigir os dados e
+ * voltar a pendente para nova análise: a decisão anterior fica no histórico da auditoria.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -46,6 +47,11 @@ public record AccountReview(
 	public AccountReview reject(UUID reviewer, String reason) {
 		DomainGuard.notBlank(reason, "O motivo da recusa");
 		return decide(AccountApproval.REJECTED, reviewer, reason);
+	}
+
+	public AccountReview resubmit() {
+		DomainGuard.require(status == AccountApproval.REJECTED, "Só uma conta recusada pode pedir nova análise.");
+		return new AccountReview(status.transitionTo(AccountApproval.PENDING), null, null, null);
 	}
 
 	public boolean isApproved() {

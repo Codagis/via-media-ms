@@ -313,6 +313,25 @@ saem como `FleetDriverJoinedEvent` e `AccountActivatedEvent` (RNF-09). Os convit
 
 Collection: `Docs/postman/via-media-motorista-independente.postman_collection.json`.
 
+### Estado da conta (T-00.05)
+
+- `GET /api/v1/me` traz também o estado da conta:
+  - `approval`: `PENDING`, `APPROVED` ou `REJECTED`;
+  - `approvalNote`: o motivo, só quando a conta foi recusada;
+  - `statusReason`: o motivo do bloqueio;
+  - `termsAcceptanceRequired`: se a pessoa ainda não aceitou as versões em vigor de `via-media.legal`.
+- `GET /api/v1/me/account-status`: a validação da conta e o que falta enviar, com o motivo quando o último envio foi recusado:
+  - o IBAN ou o seu comprovativo (frota e independente);
+  - a certidão permanente e o documento do gerente (agência, marca e frota);
+  - o Cartão de Cidadão (independente);
+  - o certificado de matrícula de cada veículo.
+- `POST /api/v1/organizations/current/resubmission`: a conta recusada volta a `PENDING` para nova análise e publica `AccountResubmittedEvent` (RNF-09). Só o responsável da conta pode fazê-lo (`AGENCY_ADMIN`, `FLEET_MANAGER`, `INDEPENDENT_DRIVER`, `ADVERTISER_USER`).
+- `GET /api/v1/me/blocked-account` e `POST /api/v1/me/account-alerts/{id}/seen`: a página da conta bloqueada, que só consulta, e o registo de que a pessoa viu o aviso. Os avisos de outra pessoa dão `404`.
+- `POST /api/v1/me/terms-acceptance` (`{ "acceptedTerms": true }`): aceita as versões em vigor dos termos; repetir não grava outro registo.
+- A conta suspensa recebe `401 account_suspended` com o motivo no `detail`.
+
+Collection: `Docs/postman/via-media-estado-da-conta.postman_collection.json`.
+
 ### Listas de referência (distritos, concelhos e indicativos)
 
 Públicas e sem token, porque o cadastro também as usa. O browser guarda-as em cache durante um dia

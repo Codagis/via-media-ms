@@ -29,6 +29,8 @@ public class AuthenticatedUserDto {
 
 	private UserStatus status;
 
+	private String statusReason;
+
 	private List<UserRole> roles;
 
 	private boolean mfaEnabled;

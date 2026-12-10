@@ -1,6 +1,11 @@
 package com.br.backend.viamedia.organization.repository;
 
+import com.br.backend.viamedia.document.enums.DocumentOwnerType;
+import com.br.backend.viamedia.document.enums.DocumentStatus;
+import com.br.backend.viamedia.organization.dto.AccountRequirementRowDto;
 import com.br.backend.viamedia.organization.dto.OrganizationSummaryDto;
+import com.br.backend.viamedia.organization.enums.AccountRequirement;
+import com.br.backend.viamedia.organization.enums.IbanRequestStatus;
 import com.br.backend.viamedia.organization.enums.OrganizationType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
@@ -8,6 +13,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -107,6 +113,165 @@ public class OrganizationRepositoryImpl implements OrganizationCustomRepository 
 				""";
 
 		return Boolean.TRUE.equals(namedParameterJdbcTemplate.queryForObject(sql, params, Boolean.class));
+	}
+
+	@Override
+	public List<AccountRequirementRowDto> findPendingRequirements(UUID organizationId) {
+
+		String agencia = OrganizationType.AGENCY.name();
+		String anunciante = OrganizationType.ADVERTISER.name();
+		String frota = OrganizationType.FLEET.name();
+		String independente = OrganizationType.INDEPENDENT.name();
+		List<String> tiposQueRecebemPagamentos = List.of(frota, independente);
+		String certidaoPermanente = AccountRequirement.COMPANY_CERTIFICATE.name();
+		String documentoGerente = AccountRequirement.MANAGER_ID.name();
+		String cartaoCidadao = AccountRequirement.CITIZEN_CARD.name();
+		String certificadoMatricula = AccountRequirement.VEHICLE_REGISTRATION.name();
+		String iban = AccountRequirement.IBAN.name();
+		String comprovativoIban = AccountRequirement.IBAN_PROOF.name();
+		String donoVeiculo = DocumentOwnerType.VEHICLE.name();
+		List<String> documentosEmVigor = List.of(DocumentStatus.UPLOADED.name(), DocumentStatus.VERIFYING.name(), DocumentStatus.MANUAL_REVIEW.name(),
+				DocumentStatus.APPROVED.name());
+		String documentoRecusado = DocumentStatus.REJECTED.name();
+		String pedidoIbanPendente = IbanRequestStatus.PENDING.name();
+		String pedidoIbanRecusado = IbanRequestStatus.REJECTED.name();
+		Integer apenasMaisRecente = 1;
+		Integer grupoIban = 1;
+		Integer grupoDocumentosConta = 2;
+		Integer grupoVeiculos = 3;
+		Integer primeiro = 1;
+		Integer segundo = 2;
+
+		MapSqlParameterSource params = new MapSqlParameterSource();
+		params.addValue("organizationId", organizationId);
+		params.addValue("agencia", agencia);
+		params.addValue("anunciante", anunciante);
+		params.addValue("frota", frota);
+		params.addValue("independente", independente);
+		params.addValue("tiposQueRecebemPagamentos", tiposQueRecebemPagamentos);
+		params.addValue("certidaoPermanente", certidaoPermanente);
+		params.addValue("documentoGerente", documentoGerente);
+		params.addValue("cartaoCidadao", cartaoCidadao);
+		params.addValue("certificadoMatricula", certificadoMatricula);
+		params.addValue("iban", iban);
+		params.addValue("comprovativoIban", comprovativoIban);
+		params.addValue("donoVeiculo", donoVeiculo);
+		params.addValue("documentosEmVigor", documentosEmVigor);
+		params.addValue("documentoRecusado", documentoRecusado);
+		params.addValue("pedidoIbanPendente", pedidoIbanPendente);
+		params.addValue("pedidoIbanRecusado", pedidoIbanRecusado);
+		params.addValue("apenasMaisRecente", apenasMaisRecente);
+		params.addValue("grupoIban", grupoIban);
+		params.addValue("grupoDocumentosConta", grupoDocumentosConta);
+		params.addValue("grupoVeiculos", grupoVeiculos);
+		params.addValue("primeiro", primeiro);
+		params.addValue("segundo", segundo);
+
+		String sql = """
+				SELECT
+				    CAST(:iban AS varchar) requirement,
+				    CAST(NULL AS uuid) vehicleId,
+				    CAST(NULL AS varchar) plate,
+				    (
+				        SELECT ibr.note
+				        FROM iban_request ibr
+				        WHERE ibr.organization_id = org.id
+				          AND ibr.status = :pedidoIbanRecusado
+				        ORDER BY ibr.created_at DESC
+				        LIMIT :apenasMaisRecente
+				    ) rejectionNote,
+				    :grupoIban sortGroup,
+				    :primeiro sortOrder
+				FROM organization org
+				WHERE org.id = :organizationId
+				  AND org.type IN (:tiposQueRecebemPagamentos)
+				  AND org.iban IS NULL
+				  AND NOT EXISTS (
+				      SELECT 1
+				      FROM iban_request ibr
+				      WHERE ibr.organization_id = org.id
+				        AND ibr.status = :pedidoIbanPendente
+				  )
+				UNION ALL
+				SELECT
+				    CAST(:comprovativoIban AS varchar),
+				    CAST(NULL AS uuid),
+				    CAST(NULL AS varchar),
+				    CAST(NULL AS varchar),
+				    :grupoIban,
+				    :segundo
+				FROM iban_request ibr
+				WHERE ibr.organization_id = :organizationId
+				  AND ibr.status = :pedidoIbanPendente
+				  AND ibr.proof_file_id IS NULL
+				UNION ALL
+				SELECT
+				    req.kind,
+				    CAST(NULL AS uuid),
+				    CAST(NULL AS varchar),
+				    (
+				        SELECT doc.review_note
+				        FROM document doc
+				        WHERE doc.organization_id = org.id
+				          AND doc.kind = req.kind
+				          AND doc.owner_type <> :donoVeiculo
+				          AND doc.status = :documentoRecusado
+				        ORDER BY doc.created_at DESC
+				        LIMIT :apenasMaisRecente
+				    ),
+				    :grupoDocumentosConta,
+				    req.sort_order
+				FROM organization org
+				INNER JOIN (
+				    VALUES
+				        (CAST(:agencia AS varchar), CAST(:certidaoPermanente AS varchar), :primeiro),
+				        (CAST(:agencia AS varchar), CAST(:documentoGerente AS varchar), :segundo),
+				        (CAST(:anunciante AS varchar), CAST(:certidaoPermanente AS varchar), :primeiro),
+				        (CAST(:anunciante AS varchar), CAST(:documentoGerente AS varchar), :segundo),
+				        (CAST(:frota AS varchar), CAST(:certidaoPermanente AS varchar), :primeiro),
+				        (CAST(:frota AS varchar), CAST(:documentoGerente AS varchar), :segundo),
+				        (CAST(:independente AS varchar), CAST(:cartaoCidadao AS varchar), :primeiro)
+				) req (organization_type, kind, sort_order) ON req.organization_type = org.type
+				WHERE org.id = :organizationId
+				  AND NOT EXISTS (
+				      SELECT 1
+				      FROM document doc
+				      WHERE doc.organization_id = org.id
+				        AND doc.kind = req.kind
+				        AND doc.owner_type <> :donoVeiculo
+				        AND doc.status IN (:documentosEmVigor)
+				  )
+				UNION ALL
+				SELECT
+				    CAST(:certificadoMatricula AS varchar),
+				    veh.id,
+				    veh.plate,
+				    (
+				        SELECT doc.review_note
+				        FROM document doc
+				        WHERE doc.owner_type = :donoVeiculo
+				          AND doc.owner_id = veh.id
+				          AND doc.kind = :certificadoMatricula
+				          AND doc.status = :documentoRecusado
+				        ORDER BY doc.created_at DESC
+				        LIMIT :apenasMaisRecente
+				    ),
+				    :grupoVeiculos,
+				    :primeiro
+				FROM vehicle veh
+				WHERE veh.owner_org_id = :organizationId
+				  AND NOT EXISTS (
+				      SELECT 1
+				      FROM document doc
+				      WHERE doc.owner_type = :donoVeiculo
+				        AND doc.owner_id = veh.id
+				        AND doc.kind = :certificadoMatricula
+				        AND doc.status IN (:documentosEmVigor)
+				  )
+				ORDER BY sortGroup, sortOrder, plate
+				""";
+
+		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(AccountRequirementRowDto.class));
 	}
 
 }
