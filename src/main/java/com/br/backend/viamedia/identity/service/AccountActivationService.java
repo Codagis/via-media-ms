@@ -38,6 +38,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 /**
  * Ativação de uma conta criada por convite (T-00.04, US-02.03): empresas fechadas pelo comercial da Via Media, a
@@ -66,7 +67,11 @@ public class AccountActivationService {
 
 	private static final String EMAIL_TAKEN = "Já existe uma conta com este e-mail. Entre com ela.";
 
+	private static final String NAME_FIELD = "name";
+
 	private static final String PHONE_FIELD = "phone";
+
+	private static final Pattern POSTAL_CODE_FORMAT = Pattern.compile("^[0-9]{4}-[0-9]{3}$");
 
 	private static final String COMPANY_EMAIL_FIELD = "companyEmail";
 
@@ -141,13 +146,16 @@ public class AccountActivationService {
 			throw new ResourceConflictException("Já existe uma empresa com este NIF. Fale com a Via Media.");
 		}
 		Map<String, String> problems = new LinkedHashMap<>();
+		report(problems, NAME_FIELD, isBlank(request.name()), "Indique o seu nome.");
 		Optional<PhoneNumber> phone = parsed(() -> PhoneNumber.of(request.phone()));
+		report(problems, PHONE_FIELD, isBlank(request.phone()), "Indique o telefone.");
 		report(problems, PHONE_FIELD, phone.isEmpty(), "Telefone inválido.");
 		Optional<EmailAddress> companyEmail = parsed(() -> EmailAddress.of(request.companyEmail()));
 		report(problems, COMPANY_EMAIL_FIELD, company && companyEmail.isEmpty(), "Indique um e-mail válido da empresa.");
 		report(problems, COMPANY_EMAIL_FIELD, company && companyEmail.filter(registrations::isEmailTaken).isPresent(), "Já existe uma conta com este e-mail.");
 		report(problems, ADDRESS_FIELD, company && isBlank(request.address()), "Indique a morada.");
 		report(problems, POSTAL_CODE_FIELD, company && isBlank(request.postalCode()), "Indique o código postal.");
+		report(problems, POSTAL_CODE_FIELD, company && !POSTAL_CODE_FORMAT.matcher(String.valueOf(request.postalCode())).matches(), "Use o formato 1234-567.");
 		report(problems, DISTRICT_FIELD, company && isBlank(request.district()), "Indique o distrito.");
 		report(problems, MUNICIPALITY_FIELD, company && isBlank(request.municipality()), "Indique o concelho.");
 		if (!problems.isEmpty()) {

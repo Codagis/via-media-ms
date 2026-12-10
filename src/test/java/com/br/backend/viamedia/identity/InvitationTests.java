@@ -231,6 +231,39 @@ class InvitationTests extends SecurityTestSupport {
 		verify(keycloak, never()).createUser(any(KeycloakUserRepresentation.class));
 	}
 
+	@Test
+	void emptyActivationFormReturnsEveryFieldErrorAtOnce() throws Exception {
+		String company = accountInvite(AccountInviteKind.FLEET, validTaxNumber(), Set.of(UserRole.FLEET_MANAGER), null, Instant.now().plus(Duration.ofDays(7)));
+		Map<String, Object> empty = new HashMap<>();
+		for (String field : List.of("name", "phone", "companyEmail", "address", "postalCode", "district", "municipality")) {
+			empty.put(field, "");
+		}
+		mvc.perform(post("/api/v1/account-invites/" + company + "/accept").contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(empty)))
+				.andExpect(status().isUnprocessableContent())
+				.andExpect(jsonPath("$.fields.name").value("Indique o seu nome."))
+				.andExpect(jsonPath("$.fields.phone").value("Indique o telefone."))
+				.andExpect(jsonPath("$.fields.companyEmail").value("Indique um e-mail válido da empresa."))
+				.andExpect(jsonPath("$.fields.address").value("Indique a morada."))
+				.andExpect(jsonPath("$.fields.postalCode").value("Indique o código postal."))
+				.andExpect(jsonPath("$.fields.district").value("Indique o distrito."))
+				.andExpect(jsonPath("$.fields.municipality").value("Indique o concelho."));
+		Map<String, Object> badPostalCode = new HashMap<>(company());
+		badPostalCode.put("postalCode", "1000");
+		mvc.perform(post("/api/v1/account-invites/" + company + "/accept").contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(badPostalCode)))
+				.andExpect(status().isUnprocessableContent())
+				.andExpect(jsonPath("$.fields.postalCode").value("Use o formato 1234-567."));
+
+		String driverLink = fleetInvitation(fleet(), Instant.now().plus(Duration.ofDays(7)));
+		mvc.perform(post("/api/v1/invitations/" + driverLink + "/accept").contentType(MediaType.APPLICATION_JSON)
+						.content(json.writeValueAsString(Map.of("name", "", "email", "", "phone", "", "ownCar", true, "iban", ""))))
+				.andExpect(status().isUnprocessableContent())
+				.andExpect(jsonPath("$.fields.name").value("Indique o seu nome."))
+				.andExpect(jsonPath("$.fields.email").value("Indique o seu e-mail."))
+				.andExpect(jsonPath("$.fields.phone").value("Indique o telefone."))
+				.andExpect(jsonPath("$.fields.iban").value("Indique o IBAN onde recebe da frota."));
+		verify(keycloak, never()).createUser(any(KeycloakUserRepresentation.class));
+	}
+
 	private ResultActions acceptInvitation(String token, Map<String, Object> body) throws Exception {
 		return mvc.perform(post("/api/v1/invitations/" + token + "/accept").contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)));
 	}

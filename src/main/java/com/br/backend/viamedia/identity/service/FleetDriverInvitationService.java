@@ -52,6 +52,8 @@ import java.util.function.Supplier;
 @RequiredArgsConstructor
 public class FleetDriverInvitationService {
 
+	private static final String NAME_FIELD = "name";
+
 	private static final String EMAIL_FIELD = "email";
 
 	private static final String PHONE_FIELD = "phone";
@@ -89,12 +91,16 @@ public class FleetDriverInvitationService {
 
 	private Driver validated(FleetDriverActivationRequest request) {
 		Map<String, String> problems = new LinkedHashMap<>();
+		report(problems, NAME_FIELD, isBlank(request.name()), "Indique o seu nome.");
 		Optional<EmailAddress> email = parsed(() -> EmailAddress.of(request.email()));
+		report(problems, EMAIL_FIELD, isBlank(request.email()), "Indique o seu e-mail.");
 		report(problems, EMAIL_FIELD, email.isEmpty(), "E-mail inválido.");
 		report(problems, EMAIL_FIELD, email.filter(value -> users.existsByEmail(value.value())).isPresent(), EMAIL_TAKEN);
 		Optional<PhoneNumber> phone = parsed(() -> PhoneNumber.of(request.phone()));
+		report(problems, PHONE_FIELD, isBlank(request.phone()), "Indique o telefone.");
 		report(problems, PHONE_FIELD, phone.isEmpty(), "Telefone inválido.");
 		Optional<Iban> iban = Optional.ofNullable(request.iban()).filter(value -> request.ownCar()).flatMap(value -> parsed(() -> Iban.of(value)));
+		report(problems, IBAN_FIELD, request.ownCar() && isBlank(request.iban()), "Indique o IBAN onde recebe da frota.");
 		report(problems, IBAN_FIELD, request.ownCar() && iban.isEmpty(), "IBAN inválido: confira as letras e os algarismos.");
 		if (!problems.isEmpty()) {
 			throw new InvalidFieldsException(problems);
@@ -135,6 +141,10 @@ public class FleetDriverInvitationService {
 			identities.discard(subject);
 			throw exception;
 		}
+	}
+
+	private static boolean isBlank(String value) {
+		return value == null || value.isBlank();
 	}
 
 	private static void report(Map<String, String> problems, String field, boolean failed, String message) {
