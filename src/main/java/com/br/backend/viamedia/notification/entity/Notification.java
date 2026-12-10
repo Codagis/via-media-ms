@@ -53,6 +53,11 @@ public class Notification extends AuditableEntity {
 		this.title = DomainGuard.maxLength(title, 200, "O título");
 		this.body = DomainGuard.maxLength(body, 2000, "O texto");
 		this.link = DomainGuard.optionalMaxLength(link, 500, "O link");
+		DomainGuard.require(isInternalLink(this.link), "O link da notificação tem de apontar para um ecrã da aplicação.");
+	}
+
+	private static boolean isInternalLink(String link) {
+		return link == null || (link.startsWith("/") && !link.startsWith("//"));
 	}
 
 	public void markRead() {

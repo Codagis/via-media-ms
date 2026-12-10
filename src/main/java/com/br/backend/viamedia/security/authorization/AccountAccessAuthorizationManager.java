@@ -23,7 +23,8 @@ import java.util.function.Supplier;
  * <ul>
  * <li>quem tem o segundo fator ativo (ou é da equipa da Via Media) só passa com um token que o prove;
  * sem ele só acede ao próprio perfil e às definições de segurança;</li>
- * <li>uma conta bloqueada só consulta (GET) e trata do próprio perfil e segurança.</li>
+ * <li>uma conta bloqueada só consulta (GET), trata do próprio perfil e segurança e marca as suas notificações como
+ * lidas.</li>
  * </ul>
  *
  * @author kauaferr0412
@@ -43,6 +44,8 @@ public class AccountAccessAuthorizationManager implements AuthorizationManager<R
 			PathPatternRequestMatcher.pathPattern("/api/v1/me"),
 			PathPatternRequestMatcher.pathPattern("/api/v1/me/**"));
 
+	private static final RequestMatcher NOTIFICATIONS = PathPatternRequestMatcher.pathPattern("/api/v1/notifications/**");
+
 	@Override
 	public AuthorizationResult authorize(Supplier<? extends Authentication> authentication, RequestAuthorizationContext context) {
 		return Optional.ofNullable(authentication.get())
@@ -57,7 +60,8 @@ public class AccountAccessAuthorizationManager implements AuthorizationManager<R
 		if (user.mfaRequired() && !user.mfaVerified() && !selfService) {
 			return AccessRestriction.MFA_REQUIRED;
 		}
-		if (!user.status().isOperationAllowed() && !selfService && !READ_ONLY_METHODS.contains(request.getMethod())) {
+		boolean allowedWhileBlocked = selfService || NOTIFICATIONS.matches(request) || READ_ONLY_METHODS.contains(request.getMethod());
+		if (!user.status().isOperationAllowed() && !allowedWhileBlocked) {
 			return AccessRestriction.ACCOUNT_BLOCKED;
 		}
 		return GRANTED;
