@@ -295,6 +295,24 @@ saem como `FleetDriverJoinedEvent` e `AccountActivatedEvent` (RNF-09). Os convit
 (T-05.03 e administração): para testar, use `Docs/postman/convites-dev.sql` e a collection
 `Docs/postman/via-media-convites.postman_collection.json`.
 
+### Cadastro do motorista independente (T-00.03)
+
+- `POST /api/v1/signup/independent` (sem token, com o mesmo limite por IP e anti-bot do cadastro de empresa): cria a
+  conta `INDEPENDENT` por validar, o motorista `INDEPENDENT_DRIVER`, o IBAN pendente e o primeiro veículo
+  `PENDING_DOCS`. Só NIF de pessoa (começa por 1, 2 ou 3) e carros até 8 anos; qualquer carro serve, não só TVDE. Sem
+  senha: o Keycloak envia o e-mail para a definir.
+- Depois de entrar: `POST /api/v1/organizations/current/iban-proof` liga o comprovativo bancário ao IBAN pendente, e
+  `POST /api/v1/documents` recebe o Cartão de Cidadão e o certificado de matrícula (frente e verso). Os ficheiros são
+  os enviados pela própria pessoa com `POST /api/v1/files/uploads`.
+- `GET /api/v1/vehicle-catalog/body-types` (sem token): tipos de carroçaria; o veículo guarda o código (`SEDAN`…).
+- `GET /api/v1/vehicle-catalog` (sem token): marcas e modelos aceites, com as categorias de campanha. A lista é uma
+  cópia da lista pública da Uber para Lisboa (01/11/2026), carregada pela `V19`.
+- Marca ou modelo fora da lista: `POST /api/v1/vehicle-requests` (frota ou independente; no cadastro, o pedido nasce
+  sozinho). A Via Media decide em `POST /api/v1/admin/vehicle-requests/{id}/decision`; ao incluir, o modelo entra no
+  catálogo e os veículos desse modelo recebem as categorias.
+
+Collection: `Docs/postman/via-media-motorista-independente.postman_collection.json`.
+
 ### Listas de referência (distritos, concelhos e indicativos)
 
 Públicas e sem token, porque o cadastro também as usa. O browser guarda-as em cache durante um dia

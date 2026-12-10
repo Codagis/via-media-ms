@@ -359,7 +359,7 @@ Cada processo é feito **junto da tela indicada**, pela mesma pessoa.
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| Público | `/cadastro` (tipo independente) · App | P1 | ⬜ | T-00.02, RNF-08 |
+| Público | `/cadastro` (tipo independente) · App | P1 | ✅ | T-00.02, RNF-08 |
 
 **Origem:** US-02.02, US-02.06 (primeiro IBAN), US-04.01 (primeiro veículo), US-05.01 (documentos), US-22.01
 
@@ -382,7 +382,12 @@ ficam também pendentes de validação.
 1. Dado o cadastro concluído, então a conta, o IBAN e o veículo ficam pendentes de validação.
 2. Dado um NIF de empresa, então é recusado.
 
-**❓ P3 / P1 ⚖️** Só carros TVDE? *Padrão:* só TVDE; confirmar com um jurista antes do lançamento.
+**✅ Respondido (10/12/2026):** o sistema não distingue carros TVDE de carros particulares: qualquer carro serve.
+
+**Estado do back-end:** feito. `POST /api/v1/signup/independent` (sem senha e sem ficheiros); depois de entrar, o
+comprovativo do IBAN (`POST /api/v1/organizations/current/iban-proof`) e os documentos (`POST /api/v1/documents`).
+Marcas e modelos em `GET /api/v1/vehicle-catalog` (cópia da lista da Uber); fora da lista, o pedido de inclusão
+(`/api/v1/vehicle-requests`) é decidido pela Via Media em `/api/v1/admin/vehicle-requests`.
 
 ---
 

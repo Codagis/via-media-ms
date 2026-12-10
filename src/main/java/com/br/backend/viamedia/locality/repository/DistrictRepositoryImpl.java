@@ -39,4 +39,24 @@ public class DistrictRepositoryImpl implements DistrictCustomRepository {
 		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(MunicipalityRowDto.class));
 	}
 
+	@Override
+	public boolean existsMunicipality(String district, String municipality) {
+
+		MapSqlParameterSource params = new MapSqlParameterSource();
+		params.addValue("district", district.strip());
+		params.addValue("municipality", municipality.strip());
+
+		String sql = """
+				SELECT EXISTS (
+				    SELECT 1
+				    FROM municipality mun
+				    JOIN district dis ON dis.id = mun.district_id
+				    WHERE dis.name = :district
+				      AND mun.name = :municipality
+				)
+				""";
+
+		return Boolean.TRUE.equals(namedParameterJdbcTemplate.queryForObject(sql, params, Boolean.class));
+	}
+
 }

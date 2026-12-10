@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 
 /**
  * Listas de referência dos formulários: os distritos com os seus concelhos e os indicativos de telefone, na ordem
- * em que se mostram.
+ * em que se mostram. Diz também se um concelho pertence a um distrito, para validar as moradas e as localidades.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -42,6 +42,10 @@ public class LocalityQueryService {
 
 	public List<PhoneCodeDto> phoneCodes() {
 		return phoneCodes.findOrdered();
+	}
+
+	public boolean isKnown(String district, String municipality) {
+		return districts.existsMunicipality(district, municipality);
 	}
 
 }

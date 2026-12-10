@@ -1,11 +1,14 @@
 package com.br.backend.viamedia.organization.service;
 
+import com.br.backend.viamedia.commons.vo.ContactPerson;
 import com.br.backend.viamedia.commons.vo.EmailAddress;
 import com.br.backend.viamedia.commons.vo.TaxNumber;
 import com.br.backend.viamedia.organization.dto.CompanyRegistration;
 import com.br.backend.viamedia.organization.entity.Organization;
 import com.br.backend.viamedia.organization.enums.OrganizationType;
+import com.br.backend.viamedia.organization.enums.PaymentModel;
 import com.br.backend.viamedia.organization.enums.ServicePackage;
+import com.br.backend.viamedia.organization.enums.VatRegime;
 import com.br.backend.viamedia.organization.repository.OrganizationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -21,7 +24,8 @@ import java.util.UUID;
  * pagamentos pela Via Media, como nas contas criadas pela administração). As contas criadas pela Via Media por
  * convite nascem já aprovadas ({@code APPROVED}) e, nos instaladores, ligadas à empresa de publicidade que os
  * convidou. O registo corre sempre dentro da transação de quem o pede, para a conta e a primeira pessoa ficarem
- * gravadas juntas. Diz também qual é a conta da própria Via Media, onde entra a equipa interna.
+ * gravadas juntas. Diz também qual é a conta da própria Via Media, onde entra a equipa interna. O motorista
+ * independente é a sua própria conta ({@code INDEPENDENT}, por validar), com o regime de IVA e os pagamentos diretos.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -32,6 +36,8 @@ import java.util.UUID;
 public class OrganizationRegistrationService {
 
 	private static final ServicePackage SIGNUP_PACKAGE = ServicePackage.WITH_PAYMENTS;
+
+	private static final PaymentModel INDEPENDENT_PAYMENTS = PaymentModel.DIRECT;
 
 	private final OrganizationRepository organizations;
 
@@ -70,6 +76,14 @@ public class OrganizationRegistrationService {
 		if (registration.directBrand()) {
 			organization.markAsDirectBrand();
 		}
+		return organizations.saveAndFlush(organization).getId();
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	public UUID registerIndependent(ContactPerson driver, TaxNumber taxNumber, VatRegime vatRegime) {
+		Organization organization = Organization.register(OrganizationType.INDEPENDENT, driver.name(), taxNumber, driver.email());
+		organization.changeContacts(driver.email(), null, driver);
+		organization.configurePayouts(INDEPENDENT_PAYMENTS, vatRegime, false);
 		return organizations.saveAndFlush(organization).getId();
 	}
 

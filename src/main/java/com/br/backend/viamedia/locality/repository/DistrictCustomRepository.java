@@ -15,4 +15,6 @@ public interface DistrictCustomRepository {
 
 	List<MunicipalityRowDto> findMunicipalities();
 
+	boolean existsMunicipality(String district, String municipality);
+
 }
