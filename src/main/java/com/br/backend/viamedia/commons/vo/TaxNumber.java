@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 
 /**
  * Número de Identificação Fiscal português (NIF/NIPC) com nove dígitos e dígito de controlo validado
- * pelo algoritmo módulo 11 da Autoridade Tributária.
+ * pelo algoritmo módulo 11 da Autoridade Tributária. Um NIF de pessoa singular começa por 1, 2 ou 3.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -21,6 +21,8 @@ public record TaxNumber(@Column(name = "nif", length = 9) String value) {
 
 	private static final int MODULUS = 11;
 
+	private static final String PERSON_PREFIXES = "123";
+
 	public TaxNumber {
 		value = DomainGuard.matches(value, FORMAT, "O NIF");
 		DomainGuard.require(hasValidCheckDigit(value), "O NIF não é válido.");
@@ -28,6 +30,10 @@ public record TaxNumber(@Column(name = "nif", length = 9) String value) {
 
 	public static TaxNumber of(String value) {
 		return new TaxNumber(value);
+	}
+
+	public boolean isPerson() {
+		return PERSON_PREFIXES.indexOf(value.charAt(0)) >= 0;
 	}
 
 	private static boolean hasValidCheckDigit(String digits) {

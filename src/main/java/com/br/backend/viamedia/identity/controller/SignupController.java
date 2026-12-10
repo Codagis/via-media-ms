@@ -1,9 +1,12 @@
 package com.br.backend.viamedia.identity.controller;
 
+import com.br.backend.viamedia.identity.dto.IndependentSignupDto;
+import com.br.backend.viamedia.identity.dto.IndependentSignupRequest;
 import com.br.backend.viamedia.identity.dto.SignupDto;
 import com.br.backend.viamedia.identity.dto.SignupRequest;
 import com.br.backend.viamedia.identity.dto.SignupTrackDto;
 import com.br.backend.viamedia.identity.dto.SignupTrackRequest;
+import com.br.backend.viamedia.identity.service.IndependentSignupService;
 import com.br.backend.viamedia.identity.service.SignupService;
 import com.br.backend.viamedia.identity.service.SignupTrackService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -35,11 +38,20 @@ public class SignupController {
 
 	private final SignupService signups;
 
+	private final IndependentSignupService independentSignups;
+
 	private final SignupTrackService tracks;
 
 	@PostMapping
 	public ResponseEntity<SignupDto> signUp(@Valid @RequestBody SignupRequest request, HttpServletRequest http, UriComponentsBuilder uris) {
 		SignupDto created = signups.signUp(request, http.getRemoteAddr());
+		return ResponseEntity.created(uris.path(CREATED_ACCOUNT_PATH).build().toUri()).body(created);
+	}
+
+	@PostMapping("/independent")
+	public ResponseEntity<IndependentSignupDto> signUpIndependent(@Valid @RequestBody IndependentSignupRequest request, HttpServletRequest http,
+			UriComponentsBuilder uris) {
+		IndependentSignupDto created = independentSignups.signUp(request, http.getRemoteAddr());
 		return ResponseEntity.created(uris.path(CREATED_ACCOUNT_PATH).build().toUri()).body(created);
 	}
 

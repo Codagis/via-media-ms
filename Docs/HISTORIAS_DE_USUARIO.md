@@ -260,8 +260,8 @@
 1. Dado o cadastro concluído, então a conta, o IBAN e o veículo ficam pendentes de validação.
 2. Dado um NIF de empresa, então é recusado.
 
-**❓ Pergunta ao dono — P3 (Quem pode participar):** só carros TVDE ou qualquer carro particular?
-*Padrão:* só TVDE.
+**✅ Resposta do dono — P3 (Quem pode participar), 10/12/2026:** o sistema não distingue carros TVDE de carros
+particulares: qualquer carro serve.
 
 **❓ Pergunta ao dono — P1 (Legalidade) ⚖️:** um carro TVDE pode andar com publicidade na carroçaria sem
 autorização do IMT (Instituto da Mobilidade e dos Transportes) ou da plataforma (Uber, Bolt)? *Padrão:*

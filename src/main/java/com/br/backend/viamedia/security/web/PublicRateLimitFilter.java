@@ -25,7 +25,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.ToIntFunction;
 
 /**
- * Limite de pedidos por endereço IP nas rotas públicas que escrevem: o cadastro de empresa e o funil do cadastro.
+ * Limite de pedidos por endereço IP nas rotas públicas que escrevem: o cadastro de empresa, o do motorista
+ * independente e o funil do cadastro.
  * Cada IP tem um número de pedidos por janela de tempo; acima disso responde {@code 429 too_many_requests}, com
  * {@code Retry-After}. As contagens ficam em memória, por instância da API, e as janelas vencidas são limpas
  * quando há muitos endereços contados.
@@ -43,6 +44,7 @@ public class PublicRateLimitFilter extends OncePerRequestFilter {
 
 	private static final Map<String, ToIntFunction<RateLimitProperties>> LIMITS = Map.of(
 			"/api/v1/signup", RateLimitProperties::signups,
+			"/api/v1/signup/independent", RateLimitProperties::signups,
 			"/api/v1/signup/track", RateLimitProperties::funnelEvents);
 
 	private final RateLimitProperties properties;

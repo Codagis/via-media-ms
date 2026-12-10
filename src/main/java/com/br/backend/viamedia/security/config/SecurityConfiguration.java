@@ -42,9 +42,10 @@ import java.util.List;
  * <li>só tokens Bearer (JWT RS256) validados pela {@link AccessTokenValidators}; sem sessões, cookies,
  * formulários nem autenticação básica, por isso o CSRF não se aplica;</li>
  * <li>a pessoa e os níveis de acesso vêm da base de dados a cada pedido;</li>
- * <li>sem sessão, só o cadastro público de empresas e o funil do cadastro, com limite de pedidos por IP
- * ({@link com.br.backend.viamedia.security.web.PublicRateLimitFilter}), e as listas de referência (planos,
- * distritos e concelhos, indicativos de telefone);</li>
+ * <li>sem sessão, só o cadastro público de empresas e do motorista independente e o funil do cadastro, com limite de
+ * pedidos por IP ({@link com.br.backend.viamedia.security.web.PublicRateLimitFilter}), e as listas de referência
+ * (planos, distritos e concelhos, indicativos de telefone, marcas e modelos de carro aceites, tipos de
+ * carroçaria);</li>
  * <li>sem sessão, também abrir e aceitar um link de convite ou de ativação de conta: o token do link é a prova do
  * convite;</li>
  * <li>segundo fator obrigatório para a equipa da Via Media e para quem o ativou;</li>
@@ -71,9 +72,10 @@ public class SecurityConfiguration {
 
 	private static final String[] DOCUMENTATION = { "/v3/api-docs", "/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**" };
 
-	private static final String[] PUBLIC_SIGNUP = { "/api/v1/signup", "/api/v1/signup/track" };
+	private static final String[] PUBLIC_SIGNUP = { "/api/v1/signup", "/api/v1/signup/independent", "/api/v1/signup/track" };
 
-	private static final String[] PUBLIC_REFERENCE_DATA = { "/api/v1/plans", "/api/v1/locations", "/api/v1/phone-codes" };
+	private static final String[] PUBLIC_REFERENCE_DATA = { "/api/v1/plans", "/api/v1/locations", "/api/v1/phone-codes", "/api/v1/vehicle-catalog",
+			"/api/v1/vehicle-catalog/body-types" };
 
 	private static final String[] PUBLIC_INVITATIONS = { "/api/v1/invitations/*", "/api/v1/account-invites/*" };
 

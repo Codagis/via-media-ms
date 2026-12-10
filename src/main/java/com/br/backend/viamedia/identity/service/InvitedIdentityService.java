@@ -13,8 +13,8 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 /**
- * Identidade no Keycloak de quem se regista por convite: cria a pessoa sem senha (com a confirmação do e-mail e a
- * definição da senha por fazer), envia o e-mail com o link para o fazer e apaga a identidade quando a gravação na
+ * Identidade no Keycloak de quem se regista por convite ou no cadastro do motorista independente: cria a pessoa sem
+ * senha (com a confirmação do e-mail e a definição da senha por fazer), envia o e-mail com o link para o fazer e apaga a identidade quando a gravação na
  * base falha. Uma falha no envio do e-mail fica no log: a conta fica criada e o e-mail pode ser reenviado.
  *
  * @author kauaferr0412
@@ -40,7 +40,7 @@ public class InvitedIdentityService {
 			keycloak.sendActionsEmail(subject, ACTIVATION);
 		}
 		catch (KeycloakIntegrationException exception) {
-			LOGGER.warn("O registo por convite foi gravado mas o e-mail de ativação falhou; pode ser reenviado.", exception);
+			LOGGER.warn("O registo foi gravado mas o e-mail de ativação falhou; pode ser reenviado.", exception);
 		}
 	}
 
@@ -49,7 +49,7 @@ public class InvitedIdentityService {
 			keycloak.deleteUser(subject);
 		}
 		catch (KeycloakIntegrationException exception) {
-			LOGGER.error("Identidade órfã no Keycloak após falha ao gravar o registo por convite: {}", subject, exception);
+			LOGGER.error("Identidade órfã no Keycloak após falha ao gravar o registo: {}", subject, exception);
 		}
 	}
 

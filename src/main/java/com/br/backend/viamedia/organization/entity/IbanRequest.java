@@ -23,7 +23,8 @@ import java.util.UUID;
 /**
  * Pedido de alteração do IBAN de uma conta, acompanhado do comprovativo bancário guardado na nuvem.
  * O novo IBAN só entra em vigor depois de aprovado pela Via Media; só pode existir um pedido pendente
- * por conta.
+ * por conta. No cadastro do motorista independente, o IBAN chega antes de haver sessão: o pedido fica à espera do
+ * comprovativo, enviado depois de entrar, e só pode ser aprovado com ele.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -48,8 +49,8 @@ public class IbanRequest extends AuditableEntity {
 	private Iban iban;
 
 	@Embedded
-	@AttributeOverride(name = "fileId", column = @Column(name = "proof_file_id", nullable = false, updatable = false))
-	@AttributeOverride(name = "url", column = @Column(name = "proof_url", nullable = false, updatable = false, length = FileReference.MAXIMUM_URL_LENGTH))
+	@AttributeOverride(name = "fileId", column = @Column(name = "proof_file_id"))
+	@AttributeOverride(name = "url", column = @Column(name = "proof_url", length = FileReference.MAXIMUM_URL_LENGTH))
 	private FileReference proof;
 
 	@Enumerated(EnumType.STRING)
@@ -74,8 +75,28 @@ public class IbanRequest extends AuditableEntity {
 		this.requestedBy = requestedBy;
 	}
 
+	private IbanRequest(UUID organizationId, Iban iban, UUID requestedBy) {
+		this.organizationId = DomainGuard.notNull(organizationId, "A conta");
+		this.iban = DomainGuard.notNull(iban, "O IBAN");
+		this.requestedBy = requestedBy;
+	}
+
+	public static IbanRequest awaitingProof(UUID organizationId, Iban iban, UUID requestedBy) {
+		return new IbanRequest(organizationId, iban, requestedBy);
+	}
+
+	public boolean isAwaitingProof() {
+		return status == IbanRequestStatus.PENDING && proof == null;
+	}
+
+	public void attachProof(FileReference proof) {
+		DomainGuard.require(isAwaitingProof(), "Este pedido de IBAN já tem comprovativo.");
+		this.proof = DomainGuard.notNull(proof, "O comprovativo do IBAN");
+	}
+
 	public void approve(Organization organization, UUID reviewer) {
 		DomainGuard.require(organization.getId().equals(organizationId), "O pedido não pertence a esta conta.");
+		DomainGuard.require(proof != null, "O IBAN só pode ser validado com o comprovativo bancário.");
 		decide(IbanRequestStatus.APPROVED, reviewer, null);
 		organization.changeBankAccount(iban, proof);
 	}
