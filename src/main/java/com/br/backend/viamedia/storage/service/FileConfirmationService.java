@@ -2,6 +2,8 @@ package com.br.backend.viamedia.storage.service;
 
 import com.br.backend.viamedia.commons.exception.DomainRuleViolationException;
 import com.br.backend.viamedia.commons.exception.ResourceConflictException;
+import com.br.backend.viamedia.commons.exception.ResourceNotFoundException;
+import com.br.backend.viamedia.commons.vo.FileReference;
 import com.br.backend.viamedia.storage.config.StorageProperties;
 import com.br.backend.viamedia.storage.dto.StoredFileDto;
 import com.br.backend.viamedia.storage.enums.FileFormat;
@@ -27,6 +29,8 @@ import java.util.UUID;
  * chamado fora de uma transação de banco: dentro de uma, a remoção do registo seria desfeita e o registo ficaria a
  * apontar para um objeto apagado. As telas que recebem o id de um ficheiro verificam primeiro o próprio acesso e
  * depois chamam {@link #ready(UUID)}, antes de abrirem a transação que grava; nunca usam um ficheiro pendente.
+ * {@link #readyReference(UUID, UUID)} faz as duas coisas para um ficheiro que a própria pessoa enviou (o de outra
+ * pessoa responde como inexistente) e devolve a referência a gravar.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -43,6 +47,15 @@ public class FileConfirmationService {
 	private final ObjectStorageClient storage;
 
 	private final FileStorageService fileStorage;
+
+	public FileReference readyReference(UUID fileId, UUID uploaderId) {
+		StoredFileDto owned = fileStorage.details(fileId);
+		if (!uploaderId.equals(owned.getUploadedBy())) {
+			throw new ResourceNotFoundException("Ficheiro não encontrado.");
+		}
+		StoredFileDto file = ready(fileId);
+		return FileReference.of(file.getId(), file.getUrl());
+	}
 
 	public StoredFileDto ready(UUID fileId) {
 		requireNoTransaction();

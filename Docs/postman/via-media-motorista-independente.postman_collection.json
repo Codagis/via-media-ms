@@ -1,0 +1,905 @@
+{
+  "info": {
+    "name": "Via Media · Motorista independente (T-00.03)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Cadastro do motorista independente, envio dos ficheiros depois de entrar e pedidos de inclusão de modelo.\n\n**Ordem:**\n1. **Cadastro (sem token):** lista de marcas e modelos, distritos e concelhos, e o cadastro. O NIF, a matrícula e o e-mail são gerados a cada envio.\n2. Abra o e-mail no Mailpit (http://localhost:8025), defina a senha e, na aba *Authorization* da collection, peça o token (*Get New Access Token*) com o e-mail e a senha do motorista.\n3. **Depois de entrar:** cada envio de ficheiro é *pedir link* + *enviar o ficheiro*. Envie primeiro o comprovativo do IBAN; para cada documento, envie a frente e depois o verso (o pedido usa os dois últimos ficheiros enviados).\n4. **Via Media:** peça um token novo com um administrador da Via Media (com o segundo fator) para decidir os pedidos de inclusão."
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "via-media-swagger",
+        "type": "string"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+        "type": "string"
+      },
+      {
+        "key": "useBrowser",
+        "value": false,
+        "type": "boolean"
+      },
+      {
+        "key": "challengeAlgorithm",
+        "value": "S256",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "openid",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      },
+      {
+        "key": "tokenName",
+        "value": "Via Media",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "driverEmail",
+      "value": ""
+    },
+    {
+      "key": "nif",
+      "value": ""
+    },
+    {
+      "key": "plate",
+      "value": ""
+    },
+    {
+      "key": "vehicleId",
+      "value": ""
+    },
+    {
+      "key": "modelRequestId",
+      "value": ""
+    },
+    {
+      "key": "requestId",
+      "value": ""
+    },
+    {
+      "key": "fileName",
+      "value": "documento.pdf"
+    },
+    {
+      "key": "contentType",
+      "value": "application/pdf"
+    },
+    {
+      "key": "uploadUrl",
+      "value": ""
+    },
+    {
+      "key": "objectKey",
+      "value": ""
+    },
+    {
+      "key": "fileId",
+      "value": ""
+    },
+    {
+      "key": "fileId2",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Cadastro (sem token)",
+      "item": [
+        {
+          "name": "Marcas e modelos aceites",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/vehicle-catalog",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "vehicle-catalog"
+              ]
+            },
+            "description": "Lista da Uber (e modelos incluídos pela Via Media): cada marca com os seus modelos e as categorias de campanha de cada modelo. Serve as listas de marca e de modelo.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: catálogo', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tipos de carroçaria",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/vehicle-catalog/body-types",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "vehicle-catalog",
+                "body-types"
+              ]
+            },
+            "description": "Lista do campo «Tipo de carroçaria»: envie o `code` em `vehicle.bodyType`.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: tipos de carroçaria', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Distritos e concelhos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/locations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "locations"
+              ]
+            },
+            "description": "Listas de distrito e concelho do veículo (as mesmas do cadastro de empresa).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: localidades', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Indicativos de telefone",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/phone-codes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "phone-codes"
+              ]
+            },
+            "description": "Lista do indicativo do telefone (a mesma do cadastro de empresa).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: indicativos', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registar-se",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signup/independent",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signup",
+                "independent"
+              ]
+            },
+            "description": "Cria a conta INDEPENDENT por validar, o motorista, o IBAN pendente (à espera do comprovativo) e o primeiro veículo PENDING_DOCS com as categorias do catálogo. O motorista recebe o e-mail para definir a senha.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Motorista Independente\",\n  \"email\": \"{{driverEmail}}\",\n  \"phone\": \"+351 912 345 678\",\n  \"nif\": \"{{nif}}\",\n  \"vatRegime\": \"EXEMPT\",\n  \"iban\": \"PT50 0002 0123 1234 5678 9015 4\",\n  \"vehicle\": {\n    \"plate\": \"{{plate}}\",\n    \"brand\": \"Tesla\",\n    \"model\": \"Model 3\",\n    \"manufactureYear\": 2023,\n    \"bodyType\": \"SEDAN\",\n    \"district\": \"Lisboa\",\n    \"municipality\": \"Sintra\",\n    \"habitualZone\": \"Sintra e Cascais\"\n  },\n  \"acceptedTerms\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Gera um NIF de pessoa válido, uma matrícula e um e-mail novos a cada envio, para poder repetir o cadastro.",
+                  "const base = '2' + String(Math.floor(Math.random() * 1e7)).padStart(7, '0');",
+                  "let sum = 0; for (let i = 0; i < 8; i++) sum += Number(base[i]) * (9 - i);",
+                  "pm.collectionVariables.set('nif', base + ((11 - sum % 11) % 11 % 10));",
+                  "const letter = () => String.fromCharCode(65 + Math.floor(Math.random() * 26));",
+                  "pm.collectionVariables.set('plate', letter() + letter() + '-' + String(Math.floor(Math.random() * 100)).padStart(2, '0') + '-' + letter() + letter());",
+                  "if (!pm.collectionVariables.get('driverEmail')) pm.collectionVariables.set('driverEmail', 'motorista.' + Date.now() + '@exemplo.pt');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201: conta criada', () => pm.response.to.have.status(201));",
+                  "const res = pm.response.json();",
+                  "pm.test('PENDING', () => pm.expect(res.approval).to.eql('PENDING'));",
+                  "pm.collectionVariables.set('vehicleId', res.vehicleId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Registar-se com um modelo fora da lista",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signup/independent",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signup",
+                "independent"
+              ]
+            },
+            "description": "O veículo fica sem categorias e nasce o pedido de inclusão (modelRequestId). Quando a Via Media incluir o modelo, o veículo passa a ter as categorias.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Motorista Independente\",\n  \"email\": \"outro.{{$timestamp}}@exemplo.pt\",\n  \"phone\": \"+351 912 345 678\",\n  \"nif\": \"{{nif}}\",\n  \"vatRegime\": \"EXEMPT\",\n  \"iban\": \"PT50 0002 0123 1234 5678 9015 4\",\n  \"vehicle\": {\n    \"plate\": \"{{plate}}\",\n    \"brand\": \"Marca Nova\",\n    \"model\": \"Modelo X\",\n    \"manufactureYear\": 2023,\n    \"bodyType\": \"SEDAN\",\n    \"district\": \"Lisboa\",\n    \"municipality\": \"Sintra\",\n    \"habitualZone\": \"Sintra e Cascais\",\n    \"modelRequestNote\": \"Versão elétrica, 7 lugares\"\n  },\n  \"acceptedTerms\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Gera um NIF de pessoa válido, uma matrícula e um e-mail novos a cada envio, para poder repetir o cadastro.",
+                  "const base = '2' + String(Math.floor(Math.random() * 1e7)).padStart(7, '0');",
+                  "let sum = 0; for (let i = 0; i < 8; i++) sum += Number(base[i]) * (9 - i);",
+                  "pm.collectionVariables.set('nif', base + ((11 - sum % 11) % 11 % 10));",
+                  "const letter = () => String.fromCharCode(65 + Math.floor(Math.random() * 26));",
+                  "pm.collectionVariables.set('plate', letter() + letter() + '-' + String(Math.floor(Math.random() * 100)).padStart(2, '0') + '-' + letter() + letter());",
+                  "if (!pm.collectionVariables.get('driverEmail')) pm.collectionVariables.set('driverEmail', 'motorista.' + Date.now() + '@exemplo.pt');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201: conta criada', () => pm.response.to.have.status(201));",
+                  "pm.test('pedido de inclusão', () => pm.expect(pm.response.json().modelRequestId).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "NIF de empresa (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/signup/independent",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "signup",
+                "independent"
+              ]
+            },
+            "description": "Um NIF que começa por 5 é de empresa: é recusado.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Motorista Independente\",\n  \"email\": \"{{driverEmail}}\",\n  \"phone\": \"+351 912 345 678\",\n  \"nif\": \"509191908\",\n  \"vatRegime\": \"EXEMPT\",\n  \"iban\": \"PT50 0002 0123 1234 5678 9015 4\",\n  \"vehicle\": {\n    \"plate\": \"{{plate}}\",\n    \"brand\": \"Tesla\",\n    \"model\": \"Model 3\",\n    \"manufactureYear\": 2023,\n    \"bodyType\": \"SEDAN\",\n    \"district\": \"Lisboa\",\n    \"municipality\": \"Sintra\",\n    \"habitualZone\": \"Sintra e Cascais\"\n  },\n  \"acceptedTerms\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Gera um NIF de pessoa válido, uma matrícula e um e-mail novos a cada envio, para poder repetir o cadastro.",
+                  "const base = '2' + String(Math.floor(Math.random() * 1e7)).padStart(7, '0');",
+                  "let sum = 0; for (let i = 0; i < 8; i++) sum += Number(base[i]) * (9 - i);",
+                  "pm.collectionVariables.set('nif', base + ((11 - sum % 11) % 11 % 10));",
+                  "const letter = () => String.fromCharCode(65 + Math.floor(Math.random() * 26));",
+                  "pm.collectionVariables.set('plate', letter() + letter() + '-' + String(Math.floor(Math.random() * 100)).padStart(2, '0') + '-' + letter() + letter());",
+                  "if (!pm.collectionVariables.get('driverEmail')) pm.collectionVariables.set('driverEmail', 'motorista.' + Date.now() + '@exemplo.pt');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422: NIF recusado', () => pm.response.to.have.status(422));",
+                  "pm.test('campo nif', () => pm.expect(pm.response.json().fields).to.have.property('nif'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Depois de entrar (token do motorista)",
+      "item": [
+        {
+          "name": "Pedir link de envio",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/files/uploads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "files",
+                "uploads"
+              ]
+            },
+            "description": "A API confere o formato (PDF, JPG, PNG, HEIC) e o limite de 20 MB e regista o ficheiro como pendente e devolve o id e um link PUT assinado (10 min).\n\n**Troque `sizeBytes` pelo tamanho exato do ficheiro** (PowerShell: `(Get-Item \"C:\\\\caminho\\\\teste.pdf\").Length`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"{{fileName}}\",\n  \"contentType\": \"{{contentType}}\",\n  \"sizeBytes\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: link de envio recebido', () => pm.response.to.have.status(200));",
+                  "const slot = pm.response.json();",
+                  "const previous = pm.collectionVariables.get('fileId');",
+                  "if (previous && previous !== slot.fileId) pm.collectionVariables.set('fileId2', previous);",
+                  "pm.collectionVariables.set('fileId', slot.fileId);",
+                  "pm.collectionVariables.set('uploadUrl', slot.url);",
+                  "pm.collectionVariables.set('objectKey', slot.objectKey);",
+                  "console.log('Ficheiro', slot.fileId, 'pendente. Link de envio válido até', slot.expiresAt, '- envie o ficheiro no passo 2 antes disso.');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Enviar o ficheiro",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "{{contentType}}"
+              }
+            ],
+            "url": {
+              "raw": "{{uploadUrl}}",
+              "host": [
+                "{{uploadUrl}}"
+              ]
+            },
+            "description": "Envio direto para o R2 com o link do passo 1. **Sem autenticação** (o link já vai assinado).\n\nEm Body > binary, escolha o ficheiro. O Content-Type tem de ser igual ao pedido no passo 1.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": ""
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: ficheiro enviado para o R2', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Comprovativo do IBAN",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/current/iban-proof",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                "current",
+                "iban-proof"
+              ]
+            },
+            "description": "Liga o último ficheiro enviado ao IBAN pendente. Depois disso, o IBAN pode ser validado pela Via Media.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileId\": \"{{fileId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('204: comprovativo recebido', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cartão de Cidadão",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents"
+              ]
+            },
+            "description": "Frente = penúltimo ficheiro enviado, verso = último.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"CITIZEN_CARD\",\n  \"frontFileId\": \"{{fileId2}}\",\n  \"backFileId\": \"{{fileId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201: documento recebido', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Certificado de matrícula",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents"
+              ]
+            },
+            "description": "Do veículo registado no cadastro. Frente = penúltimo ficheiro enviado, verso = último.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"VEHICLE_REGISTRATION\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"frontFileId\": \"{{fileId2}}\",\n  \"backFileId\": \"{{fileId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201: documento recebido', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Pedidos de inclusão de modelo (token do motorista ou da frota)",
+      "item": [
+        {
+          "name": "Pedir a inclusão de um modelo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/vehicle-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "vehicle-requests"
+              ]
+            },
+            "description": "Marca e modelo que não estão na lista, com uma nota opcional.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"brand\": \"BYD\",\n  \"model\": \"Sealion 9\",\n  \"note\": \"Versão elétrica\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201: pedido criado', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('requestId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Os meus pedidos",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/vehicle-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "vehicle-requests"
+              ]
+            },
+            "description": "Os pedidos da conta, mais recentes primeiro."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: lista', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Via Media (token de administrador com 2.º fator)",
+      "item": [
+        {
+          "name": "Pedidos pendentes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/vehicle-requests?status=PENDING",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "vehicle-requests"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "PENDING"
+                }
+              ]
+            },
+            "description": "Todos os pedidos de inclusão, de todas as contas."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: lista', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Incluir o modelo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/vehicle-requests/{{requestId}}/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "vehicle-requests",
+                "{{requestId}}",
+                "decision"
+              ]
+            },
+            "description": "Entra no catálogo com as categorias da Uber escolhidas (STANDARD, GREEN, PLUS, COMFORT, BLACK); os veículos desse modelo sem categorias passam a tê-las.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"add\": true,\n  \"categories\": [\n    \"STANDARD\",\n    \"GREEN\"\n  ],\n  \"note\": \"Incluído.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: incluído', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Recusar o pedido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/vehicle-requests/{{requestId}}/decision",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "vehicle-requests",
+                "{{requestId}}",
+                "decision"
+              ]
+            },
+            "description": "A recusa leva sempre o motivo. Use um pedido ainda pendente.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"add\": false,\n  \"note\": \"Modelo não comercializado em Portugal.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: recusado', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

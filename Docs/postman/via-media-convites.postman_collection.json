@@ -1,0 +1,335 @@
+{
+  "info": {
+    "name": "Via Media · Registo por convite (T-00.04)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Registo por link de convite, sem token. Antes de correr, crie os convites de exemplo com `Docs/postman/convites-dev.sql` na base de desenvolvimento (pode correr de novo para os repor).\n\nCada link é de um só uso: depois de aceitar, o mesmo pedido devolve 409 `invitation_used`. No fim, a pessoa recebe o e-mail para confirmar o e-mail e definir a senha (Mailpit em http://localhost:8025)."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "fleetToken",
+      "value": "frota-convite-dev"
+    },
+    {
+      "key": "accountToken",
+      "value": "conta-convite-dev"
+    },
+    {
+      "key": "driverEmail",
+      "value": "motorista.convite@exemplo.pt"
+    }
+  ],
+  "item": [
+    {
+      "name": "Motorista da frota",
+      "item": [
+        {
+          "name": "1. Abrir o convite",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invitations/{{fleetToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "invitations",
+                "{{fleetToken}}"
+              ]
+            },
+            "description": "Nome da frota e e-mail para onde o convite seguiu."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Registar-se",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invitations/{{fleetToken}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "invitations",
+                "{{fleetToken}}",
+                "accept"
+              ]
+            },
+            "description": "Cria o motorista como FLEET_DRIVER da frota. Com carro próprio, o IBAN fica por validar pela frota; o comprovativo envia-se depois de entrar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Motorista Convidado\",\n  \"email\": \"{{driverEmail}}\",\n  \"phone\": \"+351 912 345 678\",\n  \"ownCar\": true,\n  \"iban\": \"PT50 0002 0123 1234 5678 9015 4\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Link já usado",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invitations/{{fleetToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "invitations",
+                "{{fleetToken}}"
+              ]
+            },
+            "description": "Depois do passo 2: 409 invitation_used."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409', () => pm.response.to.have.status(409));",
+                  "pm.test('invitation_used', () => pm.expect(pm.response.json().code).to.eql('invitation_used'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Conta criada pela Via Media",
+      "item": [
+        {
+          "name": "1. Abrir o convite",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/account-invites/{{accountToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "account-invites",
+                "{{accountToken}}"
+              ]
+            },
+            "description": "Tipo de conta, empresa, pessoa convidada e quem convidou."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Ativar a conta",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/account-invites/{{accountToken}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "account-invites",
+                "{{accountToken}}",
+                "accept"
+              ]
+            },
+            "description": "Cria a empresa já APPROVED com o responsável. O e-mail de login é o do convite.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Responsável de Exemplo\",\n  \"phone\": \"912345678\",\n  \"companyEmail\": \"geral@agencia-exemplo.pt\",\n  \"address\": \"Rua do Exemplo 1\",\n  \"postalCode\": \"1000-100\",\n  \"district\": \"Lisboa\",\n  \"municipality\": \"Lisboa\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "pm.test('APPROVED', () => pm.expect(pm.response.json().approval).to.eql('APPROVED'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Link já usado",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/account-invites/{{accountToken}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "account-invites",
+                "{{accountToken}}",
+                "accept"
+              ]
+            },
+            "description": "Depois do passo 2: 409 invitation_used.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Responsável de Exemplo\",\n  \"phone\": \"912345678\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409', () => pm.response.to.have.status(409));",
+                  "pm.test('invitation_used', () => pm.expect(pm.response.json().code).to.eql('invitation_used'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Casos de erro",
+      "item": [
+        {
+          "name": "Link inexistente",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invitations/nao-existe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "invitations",
+                "nao-existe"
+              ]
+            },
+            "description": "404 not_found."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', () => pm.response.to.have.status(404));",
+                  "pm.test('not_found', () => pm.expect(pm.response.json().code).to.eql('not_found'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "IBAN inválido",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invitations/{{fleetToken}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "invitations",
+                "{{fleetToken}}",
+                "accept"
+              ]
+            },
+            "description": "Com o convite por usar: 422 com fields.iban.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Motorista\",\n  \"email\": \"outro.motorista@exemplo.pt\",\n  \"phone\": \"912345678\",\n  \"ownCar\": true,\n  \"iban\": \"PT50 0000\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422', () => pm.response.to.have.status(422));",
+                  "pm.test('iban', () => pm.expect(pm.response.json().fields).to.have.property('iban'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
