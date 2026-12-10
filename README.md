@@ -295,6 +295,20 @@ saem como `FleetDriverJoinedEvent` e `AccountActivatedEvent` (RNF-09). Os convit
 (T-05.03 e administração): para testar, use `Docs/postman/convites-dev.sql` e a collection
 `Docs/postman/via-media-convites.postman_collection.json`.
 
+### Listas de referência (distritos, concelhos e indicativos)
+
+Públicas e sem token, porque o cadastro também as usa. O browser guarda-as em cache durante um dia
+(`Cache-Control: max-age=86400`):
+
+- `GET /api/v1/locations`: os 20 distritos e regiões autónomas, cada um com os seus concelhos (308 no total), na
+  ordem das listas: `[{ "district": "Aveiro", "municipalities": ["Águeda", ...] }, ...]`.
+- `GET /api/v1/phone-codes`: os indicativos de telefone, com Portugal primeiro:
+  `[{ "dialCode": "351", "isoCode": "PT", "country": "Portugal" }, ...]`.
+
+Os dados estão nas tabelas `district`, `municipality` e `phone_country_code` (migração `V18`) e são só de
+leitura: para mudar a lista, faz-se uma nova migração. Os campos de distrito e concelho das contas, dos veículos
+e das campanhas ainda guardam o texto, sem conferir com estas tabelas.
+
 ### Ficheiros na nuvem
 
 Todo o ficheiro enviado (logótipos, documentos, comprovativos, fotografias, XML SEPA) é gravado no
