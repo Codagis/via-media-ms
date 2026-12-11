@@ -231,7 +231,9 @@ Feitos **à parte e antes** das telas. Não são telas; são a base que todas us
     e push (FCM/APNs).
   - As telas e os processos chamam este serviço; a lista de gatilhos está em PA-07.
 - **Origem:** US-19.01, US-19.02
-- **Estado:** 🟡 modelo de dados feito
+- **Estado:** 🟡 o ponto de disparo existe (`NotificationService.notify`): grava na central (T-01.02), respeita as
+  preferências e põe na fila (`notification_delivery`) a entrega push quando a pessoa tem um dispositivo. Faltam o
+  registo dos dispositivos, o envio real (FCM/APNs e e-mail SMTP) e os gatilhos de PA-07.
 
 ### RNF-10 · Tarefas agendadas
 - **O quê:** agendador que sobrevive a reinícios e **não corre em duplicado** (lock no banco). É a base de
@@ -520,6 +522,14 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 **Critérios de aceitação**
 1. Dado uma notificação nova, então o contador sobe e ela aparece no topo da lista.
 2. Quando clico, então fica lida e abre o item.
+
+**Estado do back-end:** feito na API; o push depende da RNF-09.
+- `GET /api/v1/notifications?unreadOnly=&page=&size=`: mais recentes primeiro, com `unread` (o contador do sino) e a
+  página. Cada notificação: `id`, `at`, `title`, `body`, `link` (sempre um caminho da aplicação) e `read`.
+- `POST /api/v1/notifications/{id}/read` e `POST /api/v1/notifications/read-all`: `204`. A de outra pessoa dá `404`.
+  Uma conta bloqueada também pode marcar as suas.
+- Disparo para os outros módulos: `NotificationService.notify(pessoa, tópico, título, texto, link)`.
+- Falta: o registo dos dispositivos e o envio push/e-mail (RNF-09) e o front passar do array para a página com `unread`.
 
 ---
 

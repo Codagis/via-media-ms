@@ -355,6 +355,22 @@ Collection: `Docs/postman/via-media-estado-da-conta.postman_collection.json`.
 
 Collection: `Docs/postman/via-media-perfil-e-seguranca.postman_collection.json`.
 
+### Central de notificações (T-01.02)
+
+- `GET /api/v1/notifications?unreadOnly=false&page=0&size=20` (até 100 por página): as notificações da pessoa
+  autenticada, mais recentes primeiro. A resposta traz `unread` (total de não lidas, para o sino, independente da página
+  e do filtro) e a página (`content`, `page`, `size`, `totalElements`, `totalPages`). Cada notificação tem `id`, `at`,
+  `title`, `body`, `link` e `read`.
+- `POST /api/v1/notifications/{id}/read`: marca uma como lida (`204`, repetir não muda nada). A de outra pessoa dá `404`.
+- `POST /api/v1/notifications/read-all`: marca todas como lidas (`204`).
+- Uma conta bloqueada também marca as suas como lidas; o segundo fator é exigido como no resto da API.
+- **Disparo (RNF-09):** os outros módulos chamam `NotificationService.notify(userId, topic, title, body, link)`. Não grava
+  os tópicos que a pessoa desligou (`NEW_CAMPAIGNS`, `MARKETING`) e põe na fila `notification_delivery` a entrega push
+  quando a pessoa tem um `push_device`. O `link` tem de ser um caminho da aplicação (`/...`); a migration `V21` protege-o
+  também no banco. O envio real (FCM/APNs e e-mail) ainda não existe.
+
+Collection: `Docs/postman/via-media-notificacoes.postman_collection.json` (dados: `Docs/postman/notificacoes-dev.sql`).
+
 ### Limpeza RGPD (PA-12)
 
 `DataRetentionJob` corre todos os dias às 03:30 (hora de Lisboa) e apaga, em lotes:
