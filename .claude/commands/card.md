@@ -20,7 +20,7 @@ Atue como Arquiteto de Software Sênior e Revisor de Código da API (ver CLAUDE.
 
 ## Passos (gastar poucos tokens)
 
-1. Ler só este card, como texto, no navegador integrado. Usar a tab do quadro Via Media no Trello (id do quadro 8AOasmMi); se não existir, abrir o quadro com preview_start; se pedir login, pedir ao utilizador para entrar. Ler o ficheiro .claude/trello-card.js, trocar Q pelo argumento e executá-lo com javascript_tool. Se vier "ambiguo", perguntar qual. Sem capturas de ecrã nem get_page_text do quadro inteiro. Ler o card par "Front" (mesmo script) só para saber o que o front espera do contrato (rotas, campos, códigos de erro).
+1. Ler só este card pela API do Trello, sem navegador e sem login: na ferramenta PowerShell, correr powershell -NoProfile -File C:\Codagis\via-media-ms\.claude\trello-card.ps1 "ARGUMENTO" (o ID com "Back" ou o link do card). O script usa as variáveis de utilizador TRELLO_KEY e TRELLO_TOKEN e nunca as mostra; não as ler nem imprimir de outra forma. Devolve a descrição, as checklists e os comentários. Se vier "Ambiguo", perguntar qual. Ler o card par "Front" (mesmo script, com "Front") só para saber o que o front espera do contrato (rotas, campos, códigos de erro).
 
 2. Documentação por secção, não inteira: grep -n pelo ID em Docs/HISTORIAS_POR_TELA.md e ler só essa secção (incluindo "Estado do back-end" e "Depende de"); idem para as US-xx.xx da "Origem" em HISTORIAS_DE_USUARIO.md e para as perguntas ❓ e PA-NN em PERGUNTAS_VIAMEDIA.md. Normas: só a secção relevante.
 

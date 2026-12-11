@@ -65,6 +65,7 @@ de 2027): prefira a solução mais simples que cumpra o card.
   erros), em markdown cru, terminado com `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
 - Trello: quadro `https://trello.com/b/8AOasmMi/via-media`. Cada card tem o par «Front» e «Back».
   Chaves da API nas variáveis de utilizador do Windows `TRELLO_KEY` e `TRELLO_TOKEN`: usar sem nunca as imprimir.
+  Para ler um card: `powershell -NoProfile -File .claude/trello-card.ps1 "T-AA.NN Back"` (ou o link), sem navegador.
   Não alterar cards que não foram criados pelo Claude; comentários só quando pedidos.
 
 ## Ao terminar um card de back-end
