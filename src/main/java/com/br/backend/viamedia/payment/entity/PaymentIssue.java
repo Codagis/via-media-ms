@@ -27,6 +27,7 @@ import lombok.NoArgsConstructor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -110,24 +111,33 @@ public class PaymentIssue extends AuditableEntity {
 		requireOpen();
 		PaymentIssueMessage message = new PaymentIssueMessage(this, author, side, text, attachment, null);
 		messages.add(message);
-		this.status = side.getStatusAfterReply();
+		if (status == IssueStatus.OPEN && side != openedBySide) {
+			this.status = status.transitionTo(IssueStatus.ANSWERED);
+		}
 		return message;
 	}
 
-	public void escalate(StatusActor actor) {
+	public void escalate(StatusActor actor, IssueSide side, String note) {
 		requireOpen();
-		DomainGuard.require(escalated == null, "O problema já foi escalado.");
+		DomainGuard.require(DomainGuard.notNull(side, "O lado").isParty(), "Só as partes do pagamento podem pedir ajuda à Via Media.");
+		this.status = status.transitionTo(IssueStatus.ESCALATED);
 		this.escalated = ActorStamp.now(actor.id());
-		this.status = IssueStatus.ESCALATED;
-		messages.add(new PaymentIssueMessage(this, actor, IssueSide.PLATFORM, "Problema escalado para a Via Media.", null, IssueEvent.ESCALATED));
+		String text = Optional.ofNullable(DomainGuard.optionalMaxLength(note, 1970, "A nota"))
+				.map(written -> "Pediu ajuda à Via Media: " + written)
+				.orElse("Pediu ajuda à Via Media.");
+		messages.add(new PaymentIssueMessage(this, actor, side, text, null, IssueEvent.ESCALATED));
 	}
 
-	public void resolve(StatusActor actor, String resolutionNote) {
+	public void resolve(StatusActor actor, IssueSide side, String resolutionNote) {
 		requireOpen();
-		this.resolutionNote = DomainGuard.maxLength(resolutionNote, 2000, "A resolução");
+		this.status = status.transitionTo(IssueStatus.RESOLVED);
+		this.resolutionNote = DomainGuard.optionalMaxLength(resolutionNote, 2000, "A nota de resolução");
 		this.resolved = ActorStamp.now(actor.id());
-		this.status = IssueStatus.RESOLVED;
-		messages.add(new PaymentIssueMessage(this, actor, IssueSide.PLATFORM, this.resolutionNote, null, IssueEvent.RESOLVED));
+		messages.add(new PaymentIssueMessage(this, actor, side, "Marcou como resolvido.", null, IssueEvent.RESOLVED));
+	}
+
+	public boolean isEscalated() {
+		return escalated != null;
 	}
 
 	public List<PaymentIssueMessage> messages() {

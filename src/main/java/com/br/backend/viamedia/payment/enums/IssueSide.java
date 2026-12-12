@@ -5,7 +5,8 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Parte que escreve na conversa sobre um problema de pagamento e o estado em que a conversa fica depois.
+ * Parte de uma conversa sobre um problema de pagamento: quem recebe (e normalmente reporta), quem paga e a Via Media,
+ * quando lhe pedem ajuda. Só as duas partes do pagamento podem pedir ajuda.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -15,16 +16,16 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum IssueSide implements DomainEnum {
 
-	REPORTER("Quem reportou", "Quem abriu o problema.", IssueStatus.OPEN),
+	REPORTER("Quem recebe", "Quem devia receber o pagamento.", true),
 
-	PAYER("Quem pagou", "A parte responsável pelo pagamento.", IssueStatus.ANSWERED),
+	PAYER("Quem pagou", "A parte responsável pelo pagamento.", true),
 
-	PLATFORM("Via Media", "A Via Media, chamada a ajudar.", IssueStatus.ESCALATED);
+	PLATFORM("Via Media", "A Via Media, chamada a ajudar.", false);
 
 	private final String label;
 
 	private final String description;
 
-	private final IssueStatus statusAfterReply;
+	private final boolean party;
 
 }

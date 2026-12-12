@@ -539,7 +539,7 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| Agência, marca, frota, independente, motorista com carro próprio, Via Media | `/<área>/problems`, `/<área>/problems/:kind/:id` · Web e app | P2 | 🟡 | T-04.04 |
+| Agência, marca, frota, independente, motorista com carro próprio, Via Media | `/<área>/problems`, `/<área>/problems/:kind/:id` · Web e app | P2 | ✅ | T-04.04 |
 
 **Origem:** US-15.07, US-18.02 (reportar um problema com um repasse)
 
@@ -555,6 +555,20 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 **Critérios de aceitação**
 1. Dado um problema aberto, então a outra parte é avisada e consegue responder.
 2. Dado o pedido de ajuda, então o problema fica `ESCALATED` e aparece em T-08.12.
+
+**Estado do back-end:** feito na API (sem migration nova: usa `payment_issue` e `payment_issue_message` da V10).
+- `GET /api/v1/payment-issues?resolved=&kind=&page=&size=` (página), `GET /api/v1/payment-issues/{kind}/{id}` (com as
+  mensagens), `POST /api/v1/payment-issues`, `POST .../{kind}/{id}/messages`, `.../escalate` e `.../resolve`.
+- Partes: recibo (`PAYOUT`) = participante ↔ agência ou Via Media; entre empresas (`RECEIVABLE`) = marca → agência ou
+  agência → Via Media; repasse (`REPASSE`) = frota (gestor) → motorista. O `{id}` é o id do pagamento.
+- Quem recebe abre depois de pago (`NOT_RECEIVED`, `WRONG_AMOUNT`, `OTHER` com descrição); quem paga abre por
+  `RECEIPT_REJECTED` num recibo `REJECTED`. Mensagens até 2000 caracteres com `fileId` (RNF-08).
+- Critério 1: quem paga recebe a notificação e a sua resposta passa o problema a `ANSWERED`. Critério 2: o pedido de
+  ajuda deixa-o `ESCALATED` e visível (e avisado) ao Financeiro e à Administração, que decidem com nota.
+- Quem não é parte recebe `404`. Testes em `PaymentIssueTests`.
+- Falta: os ecrãs que criam os pagamentos (T-04.04, T-08.08, T-08.09); recusar um recibo em T-08.09 deve abrir o
+  problema `RECEIPT_REJECTED` e reenviar/aceitar o recibo a partir da conversa; o front passar do array para a página e
+  de `attachmentName` para `fileId`.
 
 ---
 

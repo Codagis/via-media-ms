@@ -1,0 +1,304 @@
+{
+  "info": {
+    "name": "Via Media · Problemas com pagamentos (T-01.03)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Conversa sobre um pagamento já feito entre quem recebe e quem paga, com pedido de ajuda à Via Media.\n\n**Como testar:**\n1. Corra `Docs/postman/problemas-pagamentos-dev.sql` no Postgres local (troque os e-mails pelo do gestor de frota e pelo do administrador da agência): cria um pagamento pago da agência à frota e mostra o `targetId`.\n2. Ponha esse id na variável `targetId` da collection (`kind` = `PAYOUT`).\n3. Peça o token (*Get New Access Token*) com a pessoa indicada em cada pedido e corra-os por ordem.\n4. Com uma pessoa de outra conta, «Ver a conversa» responde `404`."
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "via-media-swagger",
+        "type": "string"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+        "type": "string"
+      },
+      {
+        "key": "useBrowser",
+        "value": false,
+        "type": "boolean"
+      },
+      {
+        "key": "challengeAlgorithm",
+        "value": "S256",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "openid",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      },
+      {
+        "key": "tokenName",
+        "value": "Via Media",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "kind",
+      "value": "PAYOUT"
+    },
+    {
+      "key": "targetId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Abrir problema (quem recebe)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/payment-issues",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "payment-issues"
+          ]
+        },
+        "description": "Com o gestor de frota. `201` com `Location`; `issue.status` = `OPEN`, `issue.me` = `REPORTER`. Quem paga (a agência) recebe uma notificação com o link `/agency/problems/{kind}/{id}`. Repetir dá `409`.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"kind\": \"{{kind}}\",\n  \"id\": \"{{targetId}}\",\n  \"reason\": \"NOT_RECEIVED\",\n  \"note\": \"O dinheiro não chegou à conta.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Listar problemas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/payment-issues?resolved=false&page=0&size=20",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "payment-issues"
+          ],
+          "query": [
+            {
+              "key": "resolved",
+              "value": "false"
+            },
+            {
+              "key": "page",
+              "value": "0"
+            },
+            {
+              "key": "size",
+              "value": "20"
+            }
+          ]
+        },
+        "description": "Filtros: `resolved` (true/false) e `kind` (PAYOUT, RECEIVABLE, REPASSE); por resolver primeiro, depois a última mensagem."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Ver a conversa",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/payment-issues/{{kind}}/{{targetId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "payment-issues",
+            "{{kind}}",
+            "{{targetId}}"
+          ]
+        },
+        "description": "O problema mais recente deste pagamento, com as mensagens. Quem não é parte recebe `404`."
+      }
+    },
+    {
+      "name": "4. Responder (quem paga)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/payment-issues/{{kind}}/{{targetId}}/messages",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "payment-issues",
+            "{{kind}}",
+            "{{targetId}}",
+            "messages"
+          ]
+        },
+        "description": "Entre com o administrador da agência. Critério 1: `issue.status` passa a `ANSWERED` e a frota é avisada. Para anexar, envie antes o ficheiro em `POST /api/v1/files/uploads` e mande só o `fileId`.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Foi pago ontem, veja o comprovativo.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "5. Pedir ajuda à Via Media",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/payment-issues/{{kind}}/{{targetId}}/escalate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "payment-issues",
+            "{{kind}}",
+            "{{targetId}}",
+            "escalate"
+          ]
+        },
+        "description": "Com uma das partes. Critério 2: `issue.status` = `ESCALATED`; o Financeiro e a Administração da Via Media são avisados e passam a ver o problema na lista (`me` = `PLATFORM`). Repetir dá `409`.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"note\": \"Continua sem chegar.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "6. Resolver (Via Media decide)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/payment-issues/{{kind}}/{{targetId}}/resolve",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "payment-issues",
+            "{{kind}}",
+            "{{targetId}}",
+            "resolve"
+          ]
+        },
+        "description": "Com uma pessoa do Financeiro (segundo fator). A Via Media tem de escrever a nota (sem ela: `422` com `fields.note`); as partes podem resolver sem nota. Depois, qualquer ação dá `409`.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"note\": \"A agência confirmou a transferência; o banco tinha atrasado.\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
