@@ -231,7 +231,9 @@ Feitos **à parte e antes** das telas. Não são telas; são a base que todas us
     e push (FCM/APNs).
   - As telas e os processos chamam este serviço; a lista de gatilhos está em PA-07.
 - **Origem:** US-19.01, US-19.02
-- **Estado:** 🟡 modelo de dados feito
+- **Estado:** 🟡 o ponto de disparo existe (`NotificationService.notify`): grava na central (T-01.02), respeita as
+  preferências e põe na fila (`notification_delivery`) a entrega push quando a pessoa tem um dispositivo. Faltam o
+  registo dos dispositivos, o envio real (FCM/APNs e e-mail SMTP) e os gatilhos de PA-07.
 
 ### RNF-10 · Tarefas agendadas
 - **O quê:** agendador que sobrevive a reinícios e **não corre em duplicado** (lock no banco). É a base de
@@ -521,6 +523,14 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 1. Dado uma notificação nova, então o contador sobe e ela aparece no topo da lista.
 2. Quando clico, então fica lida e abre o item.
 
+**Estado do back-end:** feito na API; o push depende da RNF-09.
+- `GET /api/v1/notifications?unreadOnly=&page=&size=`: mais recentes primeiro, com `unread` (o contador do sino) e a
+  página. Cada notificação: `id`, `at`, `title`, `body`, `link` (sempre um caminho da aplicação) e `read`.
+- `POST /api/v1/notifications/{id}/read` e `POST /api/v1/notifications/read-all`: `204`. A de outra pessoa dá `404`.
+  Uma conta bloqueada também pode marcar as suas.
+- Disparo para os outros módulos: `NotificationService.notify(pessoa, tópico, título, texto, link)`.
+- Falta: o registo dos dispositivos e o envio push/e-mail (RNF-09) e o front passar do array para a página com `unread`.
+
 ---
 
 ### T-01.03 · Problemas com pagamentos (lista e conversa)
@@ -529,7 +539,7 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| Agência, marca, frota, independente, motorista com carro próprio, Via Media | `/<área>/problems`, `/<área>/problems/:kind/:id` · Web e app | P2 | 🟡 | T-04.04 |
+| Agência, marca, frota, independente, motorista com carro próprio, Via Media | `/<área>/problems`, `/<área>/problems/:kind/:id` · Web e app | P2 | ✅ | T-04.04 |
 
 **Origem:** US-15.07, US-18.02 (reportar um problema com um repasse)
 
@@ -545,6 +555,20 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 **Critérios de aceitação**
 1. Dado um problema aberto, então a outra parte é avisada e consegue responder.
 2. Dado o pedido de ajuda, então o problema fica `ESCALATED` e aparece em T-08.12.
+
+**Estado do back-end:** feito na API (sem migration nova: usa `payment_issue` e `payment_issue_message` da V10).
+- `GET /api/v1/payment-issues?resolved=&kind=&page=&size=` (página), `GET /api/v1/payment-issues/{kind}/{id}` (com as
+  mensagens), `POST /api/v1/payment-issues`, `POST .../{kind}/{id}/messages`, `.../escalate` e `.../resolve`.
+- Partes: recibo (`PAYOUT`) = participante ↔ agência ou Via Media; entre empresas (`RECEIVABLE`) = marca → agência ou
+  agência → Via Media; repasse (`REPASSE`) = frota (gestor) → motorista. O `{id}` é o id do pagamento.
+- Quem recebe abre depois de pago (`NOT_RECEIVED`, `WRONG_AMOUNT`, `OTHER` com descrição); quem paga abre por
+  `RECEIPT_REJECTED` num recibo `REJECTED`. Mensagens até 2000 caracteres com `fileId` (RNF-08).
+- Critério 1: quem paga recebe a notificação e a sua resposta passa o problema a `ANSWERED`. Critério 2: o pedido de
+  ajuda deixa-o `ESCALATED` e visível (e avisado) ao Financeiro e à Administração, que decidem com nota.
+- Quem não é parte recebe `404`. Testes em `PaymentIssueTests`.
+- Falta: os ecrãs que criam os pagamentos (T-04.04, T-08.08, T-08.09); recusar um recibo em T-08.09 deve abrir o
+  problema `RECEIPT_REJECTED` e reenviar/aceitar o recibo a partir da conversa; o front passar do array para a página e
+  de `attachmentName` para `fileId`.
 
 ---
 
