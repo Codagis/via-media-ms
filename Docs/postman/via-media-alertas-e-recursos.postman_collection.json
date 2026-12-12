@@ -1,0 +1,275 @@
+{
+  "info": {
+    "name": "Via Media · Alertas e recursos (T-01.04)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Os alertas e bloqueios recebidos pela pessoa: a lista, o registo de que os viu e o recurso.\n\n**Como testar:**\n1. Na aba *Authorization* da collection, peça o token (*Get New Access Token*) com uma pessoa de uma conta (frota, agência ou motorista independente).\n2. Corra `Docs/postman/alertas-e-recursos-dev.sql` (passo 1, com o e-mail da pessoa): envia-lhe um alerta com prazo.\n3. Corra «Os meus alertas» (guarda o `alertId` do mais recente), «Marcar como visto» e «Recorrer».\n4. «Recorrer outra vez» dá 422 (já existe recurso) e «Recurso curto» dá 400 com `fields.text`.\n5. A decisão da Via Media ainda não tem endpoint (T-08.12): o passo 2 do SQL aceita o recurso; «Os meus alertas» mostra o alerta encerrado (`active: false`) e o recurso `ACCEPTED`."
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "via-media-swagger",
+        "type": "string"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+        "type": "string"
+      },
+      {
+        "key": "useBrowser",
+        "value": false,
+        "type": "boolean"
+      },
+      {
+        "key": "challengeAlgorithm",
+        "value": "S256",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "openid",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      },
+      {
+        "key": "tokenName",
+        "value": "Via Media",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "alertId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Os meus alertas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/me/account-alerts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "me",
+            "account-alerts"
+          ]
+        },
+        "description": "Os alertas e bloqueios da pessoa, do mais recente para o mais antigo. Responde também a quem tem a conta bloqueada."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const alerts = pm.response.json();",
+              "if (alerts.length) pm.collectionVariables.set('alertId', alerts[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Marcar como visto",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/me/account-alerts/{{alertId}}/seen",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "me",
+            "account-alerts",
+            "{{alertId}}",
+            "seen"
+          ]
+        },
+        "description": "Regista quando a pessoa abriu o aviso (prova de que o viu). Repetir não muda a data."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 com seenAt', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().seenAt).to.be.a('string'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recorrer",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/me/account-alerts/{{alertId}}/appeal",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "me",
+            "account-alerts",
+            "{{alertId}}",
+            "appeal"
+          ]
+        },
+        "description": "Envia o recurso (20 a 2000 caracteres). O alerta fica também marcado como visto e o recurso `PENDING`.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Estive internado no hospital nessa semana e tenho o comprovativo.\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 com recurso pendente', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().appeal.status).to.eql('PENDING'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recorrer outra vez",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/me/account-alerts/{{alertId}}/appeal",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "me",
+            "account-alerts",
+            "{{alertId}}",
+            "appeal"
+          ]
+        },
+        "description": "Só há um recurso por alerta: 422 `domain_rule_violation`.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Estive internado no hospital nessa semana e tenho o comprovativo.\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422', () => { pm.response.to.have.status(422); pm.expect(pm.response.json().code).to.eql('domain_rule_violation'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recurso curto",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/me/account-alerts/{{alertId}}/appeal",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "me",
+            "account-alerts",
+            "{{alertId}}",
+            "appeal"
+          ]
+        },
+        "description": "Texto com menos de 20 caracteres: 400 `invalid_request` com `fields.text`.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Discordo.\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400 com fields.text', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().fields.text).to.be.a('string'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
