@@ -567,6 +567,14 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 1. Dado um alerta, quando a pessoa o abre, então fica registada a data em que o viu.
 2. Dado um recurso aceite, então o alerta sai ou a conta é desbloqueada.
 
+**Estado do back-end:** parte feita (lado de quem recebe).
+- `GET /api/v1/me/account-alerts` lista os alertas da pessoa; `POST /api/v1/me/account-alerts/{id}/seen` regista
+  quando os viu (critério 1).
+- `POST /api/v1/me/account-alerts/{id}/appeal` envia o recurso (só texto, 20 a 2000 caracteres; um por alerta em
+  vigor). Funciona com a conta bloqueada.
+- Falta: os anexos do recurso; a decisão da Via Media e o desbloqueio da conta quando o recurso é aceite (T-08.12;
+  no domínio, aceitar já encerra o alerta); avisar a equipa da Via Media de um recurso novo (central de notificações).
+
 ---
 
 ### T-01.05 · Dados da empresa, documentos e IBAN
