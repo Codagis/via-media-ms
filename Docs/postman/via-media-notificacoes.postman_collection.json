@@ -1,0 +1,191 @@
+{
+  "info": {
+    "name": "Via Media · Central de notificações (T-01.02)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Caixa de notificações da pessoa autenticada: listar com o contador de não lidas, marcar uma ou todas como lidas.\n\n**Como testar:**\n1. Corra `Docs/postman/notificacoes-dev.sql` no Postgres local (troque o e-mail pelo da pessoa com que vai entrar): cria três notificações por ler. Os avisos ainda não têm um ecrã que os dispare pela API.\n2. Na aba *Authorization* da collection, peça o token (*Get New Access Token*) com essa pessoa.\n3. Corra os pedidos por ordem. Critério 1: o `unread` sobe e a mais recente vem em `content[0]`. Critério 2: «Marcar uma como lida» (o `id` fica guardado pelo pedido «Listar») baixa o `unread` e a notificação passa a `read: true`; o front abre o `link`.\n4. Com outra pessoa, «Marcar uma como lida» com o mesmo `id` responde `404`."
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "via-media-swagger",
+        "type": "string"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+        "type": "string"
+      },
+      {
+        "key": "useBrowser",
+        "value": false,
+        "type": "boolean"
+      },
+      {
+        "key": "challengeAlgorithm",
+        "value": "S256",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "openid",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      },
+      {
+        "key": "tokenName",
+        "value": "Via Media",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "notificationId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Listar (contador e página)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/notifications?page=0&size=20",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "notifications"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "0"
+            },
+            {
+              "key": "size",
+              "value": "20"
+            }
+          ]
+        },
+        "description": "Mais recentes primeiro. `unread` é o total de não lidas da pessoa, independente da página e do filtro."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const body = pm.response.json();",
+              "pm.test('200 com o contador', () => { pm.response.to.have.status(200); pm.expect(body).to.have.property('unread'); });",
+              "if (body.content.length) { pm.collectionVariables.set('notificationId', body.content[0].id); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Só as não lidas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/notifications?unreadOnly=true",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "notifications"
+          ],
+          "query": [
+            {
+              "key": "unreadOnly",
+              "value": "true"
+            }
+          ]
+        },
+        "description": "Filtro `unreadOnly=true`."
+      }
+    },
+    {
+      "name": "Marcar uma como lida",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/notifications/{{notificationId}}/read",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "notifications",
+            "{{notificationId}}",
+            "read"
+          ]
+        },
+        "description": "`204`. Repetir também dá `204`. A de outra pessoa (ou um id que não existe) dá `404 not_found`."
+      }
+    },
+    {
+      "name": "Marcar todas como lidas",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/notifications/read-all",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "notifications",
+            "read-all"
+          ]
+        },
+        "description": "`204`. Depois disto o `unread` fica a 0."
+      }
+    }
+  ]
+}
