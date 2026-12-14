@@ -13,9 +13,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Alertas e bloqueios do lado de quem os recebe (T-00.05): a página da conta bloqueada, só de consulta, e o registo
- * de que a pessoa abriu o aviso, que fica como prova de que o viu. Cada pessoa só lê e marca os seus avisos: os de
- * outra pessoa respondem 404.
+ * Alertas e bloqueios do lado de quem os recebe (T-00.05 e T-01.04): a página da conta bloqueada, só de consulta, a
+ * lista dos avisos, o registo de que a pessoa abriu o aviso, que fica como prova de que o viu, e o recurso. Cada pessoa
+ * só lê, marca e recorre dos seus avisos: os de outra pessoa respondem 404.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -33,19 +33,40 @@ public class AccountAlertService {
 
 	@Transactional(readOnly = true)
 	public BlockedAccountDto blockedAccount(UUID userId, UUID organizationId) {
-		List<AccountAlertDto> received = alerts.findOfUser(userId).stream().map(AccountAlertDto::of).toList();
+		List<AccountAlertDto> received = myAlerts(userId);
 		return new BlockedAccountDto(alerts.findStatusReason(userId).orElse(""), received, alerts.findPendingPayments(organizationId),
 				alerts.findRecentNotifications(userId, HISTORY_SIZE));
 	}
 
+	@Transactional(readOnly = true)
+	public List<AccountAlertDto> myAlerts(UUID userId) {
+		return alerts.findOfUser(userId).stream().map(AccountAlertDto::of).toList();
+	}
+
 	@Transactional
 	public AccountAlertDto markSeen(UUID alertId, UUID userId) {
-		AccountAlert alert = alerts.findById(alertId)
+		AccountAlert alert = ownAlert(alertId, userId);
+		alert.markSeen();
+		return save(alert);
+	}
+
+	@Transactional
+	public AccountAlertDto appeal(UUID alertId, UUID userId, String text) {
+		AccountAlert alert = ownAlert(alertId, userId);
+		alert.markSeen();
+		alert.submitAppeal(text.strip());
+		return save(alert);
+	}
+
+	private AccountAlert ownAlert(UUID alertId, UUID userId) {
+		return alerts.findById(alertId)
 				.filter(found -> found.getUserId().equals(userId))
 				.orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
-		alert.markSeen();
+	}
+
+	private AccountAlertDto save(AccountAlert alert) {
 		alerts.saveAndFlush(alert);
-		return alerts.findOfUser(alertId, userId).map(AccountAlertDto::of).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
+		return alerts.findOfUser(alert.getId(), alert.getUserId()).map(AccountAlertDto::of).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND));
 	}
 
 }

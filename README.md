@@ -332,6 +332,18 @@ Collection: `Docs/postman/via-media-motorista-independente.postman_collection.js
 
 Collection: `Docs/postman/via-media-estado-da-conta.postman_collection.json`.
 
+### Alertas e recursos (T-01.04)
+
+- `GET /api/v1/me/account-alerts`: os alertas e bloqueios da pessoa autenticada, do mais recente para o mais antigo (motivo, mensagem, prazo, quando os viu, se estão em vigor e o recurso).
+- `POST /api/v1/me/account-alerts/{id}/seen`: regista quando a pessoa abriu o aviso (prova de que o viu); repetir não muda a data.
+- `POST /api/v1/me/account-alerts/{id}/appeal` (`{ "text": "..." }`, 20 a 2000 caracteres): envia o recurso, que fica `PENDING`; o aviso fica também marcado como visto.
+  - Um só recurso por alerta e só enquanto o alerta está em vigor: senão `422 domain_rule_violation`.
+  - Texto curto ou vazio: `400 invalid_request` com `fields.text`.
+- Os três respondem também a quem tem a conta bloqueada (estão em `/api/v1/me`). Os avisos de outra pessoa dão `404`.
+- A decisão do recurso pela Via Media (aceitar encerra o alerta) fica para T-08.12. Os anexos do recurso ainda não existem.
+
+Collection: `Docs/postman/via-media-alertas-e-recursos.postman_collection.json` (dados em `alertas-e-recursos-dev.sql`).
+
 ### O meu perfil e segurança (T-01.01)
 
 - `PUT /api/v1/me/contact` (`{ "name", "phone" }`): o nome (até 150) e o telefone com o indicativo e 9 a 12 algarismos
@@ -368,6 +380,69 @@ Só `AGENCY_ADMIN` e `FLEET_MANAGER`; a empresa vem sempre da sessão.
   própria conta e o último administrador dão `422`; uma pessoa de outra empresa dá `404`.
 
 Collection: `Docs/postman/via-media-pessoas-da-empresa.postman_collection.json`.
+
+
+### Central de notificações (T-01.02)
+
+- `GET /api/v1/notifications?unreadOnly=false&page=0&size=20` (até 100 por página): as notificações da pessoa
+  autenticada, mais recentes primeiro. A resposta traz `unread` (total de não lidas, para o sino, independente da página
+  e do filtro) e a página (`content`, `page`, `size`, `totalElements`, `totalPages`). Cada notificação tem `id`, `at`,
+  `title`, `body`, `link` e `read`.
+- `POST /api/v1/notifications/{id}/read`: marca uma como lida (`204`, repetir não muda nada). A de outra pessoa dá `404`.
+- `POST /api/v1/notifications/read-all`: marca todas como lidas (`204`).
+- Uma conta bloqueada também marca as suas como lidas; o segundo fator é exigido como no resto da API.
+- **Disparo (RNF-09):** os outros módulos chamam `NotificationService.notify(userId, topic, title, body, link)`. Não grava
+  os tópicos que a pessoa desligou (`NEW_CAMPAIGNS`, `MARKETING`) e põe na fila `notification_delivery` a entrega push
+  quando a pessoa tem um `push_device`. O `link` tem de ser um caminho da aplicação (`/...`); a migration `V21` protege-o
+  também no banco. O envio real (FCM/APNs e e-mail) ainda não existe.
+
+Collection: `Docs/postman/via-media-notificacoes.postman_collection.json` (dados: `Docs/postman/notificacoes-dev.sql`).
+
+### Problemas com pagamentos (T-01.03)
+
+Conversa sobre um pagamento entre quem recebe (`REPORTER`) e quem paga (`PAYER`), com a Via Media (`PLATFORM`) quando
+lhe pedem ajuda. Vale para os recibos dos participantes (`PAYOUT`), os pagamentos entre empresas (`RECEIVABLE`) e os
+repasses da frota ao motorista (`REPASSE`); o `{id}` das rotas é o id do pagamento.
+
+- `GET /api/v1/payment-issues?resolved=&kind=&page=0&size=20` (até 100): os problemas que a pessoa pode ver, por
+  resolver primeiro e depois pela última mensagem. Cada linha traz o pagamento (`kind`, `id`, `campaignTitle`, `title`,
+  `amount`), as partes (`receiverName`, `payerName`), `me`, `platformIsParty`, `status`, `targetStatus`, o motivo e quem
+  abriu, escalou e resolveu.
+- `GET /api/v1/payment-issues/{kind}/{id}`: o problema mais recente do pagamento, com as `messages`.
+- `POST /api/v1/payment-issues` (`kind`, `id`, `reason`, `note`): `201`. Quem recebe abre com `NOT_RECEIVED`,
+  `WRONG_AMOUNT` ou `OTHER` (com descrição) depois de o pagamento ser feito (ou declarado pago); quem paga só abre por
+  `RECEIPT_REJECTED` num recibo recusado. Um problema por resolver por pagamento (`409`).
+- `POST .../{kind}/{id}/messages` (`text` até 2000, `fileId` opcional, enviado antes em `/api/v1/files/uploads`): a
+  resposta da outra parte passa o problema de `OPEN` a `ANSWERED`.
+- `POST .../{kind}/{id}/escalate` (`note` opcional): só as partes, uma vez, e não quando a Via Media já é parte
+  (`409`). Fica `ESCALATED` e passa a aparecer ao `PLATFORM_FINANCE` e ao `PLATFORM_ADMIN` (T-08.12).
+- `POST .../{kind}/{id}/resolve` (`note`): as partes ou a Via Media (que tem de escrever a nota). Fica `RESOLVED`.
+- Cada passo avisa as outras pessoas da conversa (`NotificationService.notify`, tópico `PAYMENTS`) com o link
+  `/<área>/problems/{kind}/{id}`. Quem não é parte do pagamento recebe `404`; papéis sem acesso (instalador,
+  operações) recebem `403`. Estados com `LifecycleEnum`: `OPEN → ANSWERED → ESCALATED → RESOLVED`.
+
+Collection: `Docs/postman/via-media-problemas-pagamentos.postman_collection.json` (dados:
+`Docs/postman/problemas-pagamentos-dev.sql`).
+
+### Dados da empresa, documentos e IBAN (T-01.05)
+
+- `GET /api/v1/organizations/current/company` (`AGENCY_ADMIN`, `FLEET_MANAGER`, `ADVERTISER_USER`): os dados do cadastro,
+  o estado da validação (`approvalNote` só na recusada), o IBAN validado mascarado (`PT•••• 0154`) e o pedido de IBAN
+  mais recente (`ibanRequest`: `status`, `note`, `proofSent`, `requestedAt`).
+- `PUT /api/v1/organizations/current/company` (mesmos papéis): nome, e-mail (único entre as contas), morada, código
+  postal, distrito, concelho e responsável. O NIF não muda por aqui (dado fiscal). Devolve os dados, como o `GET`.
+- `POST /api/v1/organizations/current/iban-requests` (`FLEET_MANAGER`, `{ "iban", "proofFileId" }`): IBAN novo com o
+  comprovativo bancário. O dígito de controlo errado dá `422` em `fields.iban`; com um pedido por validar dá `409`. O
+  IBAN da conta só muda quando a Via Media aprova o pedido (T-08.02): até lá, os pagamentos usam o validado.
+- `POST /api/v1/documents` aceita também `COMPANY_CERTIFICATE` e `MANAGER_ID` da agência, da marca e da frota (titular
+  `ORGANIZATION`). O verso (`backFileId`) só é obrigatório no Cartão de Cidadão e no certificado de matrícula. Com um
+  documento do mesmo tipo por validar dá `409`; o recusado volta a enviar-se.
+- `GET /api/v1/documents?ownerType=&ownerId=` (`AGENCY_ADMIN`, `FLEET_MANAGER`, `ADVERTISER_USER`,
+  `INDEPENDENT_DRIVER`): os documentos da conta, do mais recente para o mais antigo, com o estado, o motivo da recusa
+  (`reviewNote`) e os ficheiros da frente e do verso.
+- As escritas ficam em `/organizations/current` (e não em `/me`), para respeitarem a conta bloqueada e o segundo fator.
+
+Collection: `Docs/postman/via-media-dados-da-empresa.postman_collection.json` (SQL: `documentos-da-empresa-dev.sql`).
 
 ### Limpeza RGPD (PA-12)
 
