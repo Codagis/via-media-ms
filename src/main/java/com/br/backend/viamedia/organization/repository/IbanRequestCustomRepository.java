@@ -1,5 +1,7 @@
 package com.br.backend.viamedia.organization.repository;
 
+import com.br.backend.viamedia.organization.dto.IbanRequestDto;
+
 import java.util.Optional;
 import java.util.UUID;
 
@@ -13,5 +15,9 @@ import java.util.UUID;
 public interface IbanRequestCustomRepository {
 
 	Optional<UUID> findIdAwaitingProof(UUID organizationId);
+
+	Optional<IbanRequestDto> findLatest(UUID organizationId);
+
+	boolean existsPending(UUID organizationId);
 
 }

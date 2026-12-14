@@ -607,7 +607,7 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| `AGENCY_ADMIN`, `FLEET_MANAGER`, `ADVERTISER_USER` | `/<área>/company` · Web | P1 | 🟡 | T-00.02, RNF-08 |
+| `AGENCY_ADMIN`, `FLEET_MANAGER`, `ADVERTISER_USER` | `/<área>/company` · Web | P1 | ✅ | T-00.02, RNF-08 |
 
 **Origem:** US-05.01 (documentos da empresa), US-02.06 (pedir alteração do IBAN)
 
@@ -627,6 +627,17 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 1. Dado um IBAN com dígito de controlo errado, então é recusado na hora.
 2. Dado um IBAN novo pendente e um pagamento a sair, então o pagamento usa o IBAN antigo validado.
 3. Dado um documento recusado, então vejo o motivo e consigo reenviar.
+
+**Estado do back-end:** feito (14/12/2026).
+- `GET/PUT /api/v1/organizations/current/company`: os dados da empresa (o NIF não muda por aqui), o IBAN validado
+  mascarado e o pedido de IBAN mais recente.
+- `POST /api/v1/organizations/current/iban-requests`: IBAN novo da frota com o comprovativo; o dígito de controlo errado
+  é recusado na hora (`422`), só há um pedido por validar (`409`) e o IBAN da conta só muda quando a Via Media o aprova.
+- `POST /api/v1/documents` aceita a certidão permanente e o documento do gerente (verso opcional); `GET /api/v1/documents`
+  lista os documentos da conta com o estado e o motivo da recusa. O recusado volta a enviar-se; o que está por validar não.
+- As escritas ficam em `/organizations/current`, não em `/me`, para respeitarem a conta bloqueada e o segundo fator.
+- Falta: a validação dos documentos e do IBAN pela Via Media (T-05.02 e T-08.02), o aviso às Operações de um IBAN novo
+  (RNF-09) e o front passar a este contrato (rotas, `kind` em inglês e envio por `fileId`).
 
 ---
 
