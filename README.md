@@ -355,6 +355,20 @@ Collection: `Docs/postman/via-media-estado-da-conta.postman_collection.json`.
 
 Collection: `Docs/postman/via-media-perfil-e-seguranca.postman_collection.json`.
 
+### Pessoas da minha empresa (T-01.06)
+
+Só `AGENCY_ADMIN` e `FLEET_MANAGER`; a empresa vem sempre da sessão.
+
+- `GET /api/v1/organizations/current/members`: as pessoas da empresa com `roles`, `status` e `lastLoginAt` (vazio
+  enquanto a pessoa convidada ainda não entrou). Os motoristas e as contas encerradas não aparecem.
+- `POST /api/v1/organizations/current/members` (`{ "name", "email", "role" }`): a agência convida `AGENCY_ADMIN` ou
+  `AGENCY_USER`; a frota convida `FLEET_MANAGER`. Outro nível dá `422`; e-mail já usado dá `409`. A pessoa é criada
+  na mesma empresa e o Keycloak envia-lhe o e-mail para confirmar o endereço e definir a senha. Devolve `201` com o `id`.
+- `POST /api/v1/organizations/current/members/{id}/deactivate`: suspende a pessoa e termina as sessões (`204`). A
+  própria conta e o último administrador dão `422`; uma pessoa de outra empresa dá `404`.
+
+Collection: `Docs/postman/via-media-pessoas-da-empresa.postman_collection.json`.
+
 ### Limpeza RGPD (PA-12)
 
 `DataRetentionJob` corre todos os dias às 03:30 (hora de Lisboa) e apaga, em lotes:
