@@ -371,6 +371,32 @@ Collection: `Docs/postman/via-media-perfil-e-seguranca.postman_collection.json`.
 
 Collection: `Docs/postman/via-media-notificacoes.postman_collection.json` (dados: `Docs/postman/notificacoes-dev.sql`).
 
+### Problemas com pagamentos (T-01.03)
+
+Conversa sobre um pagamento entre quem recebe (`REPORTER`) e quem paga (`PAYER`), com a Via Media (`PLATFORM`) quando
+lhe pedem ajuda. Vale para os recibos dos participantes (`PAYOUT`), os pagamentos entre empresas (`RECEIVABLE`) e os
+repasses da frota ao motorista (`REPASSE`); o `{id}` das rotas é o id do pagamento.
+
+- `GET /api/v1/payment-issues?resolved=&kind=&page=0&size=20` (até 100): os problemas que a pessoa pode ver, por
+  resolver primeiro e depois pela última mensagem. Cada linha traz o pagamento (`kind`, `id`, `campaignTitle`, `title`,
+  `amount`), as partes (`receiverName`, `payerName`), `me`, `platformIsParty`, `status`, `targetStatus`, o motivo e quem
+  abriu, escalou e resolveu.
+- `GET /api/v1/payment-issues/{kind}/{id}`: o problema mais recente do pagamento, com as `messages`.
+- `POST /api/v1/payment-issues` (`kind`, `id`, `reason`, `note`): `201`. Quem recebe abre com `NOT_RECEIVED`,
+  `WRONG_AMOUNT` ou `OTHER` (com descrição) depois de o pagamento ser feito (ou declarado pago); quem paga só abre por
+  `RECEIPT_REJECTED` num recibo recusado. Um problema por resolver por pagamento (`409`).
+- `POST .../{kind}/{id}/messages` (`text` até 2000, `fileId` opcional, enviado antes em `/api/v1/files/uploads`): a
+  resposta da outra parte passa o problema de `OPEN` a `ANSWERED`.
+- `POST .../{kind}/{id}/escalate` (`note` opcional): só as partes, uma vez, e não quando a Via Media já é parte
+  (`409`). Fica `ESCALATED` e passa a aparecer ao `PLATFORM_FINANCE` e ao `PLATFORM_ADMIN` (T-08.12).
+- `POST .../{kind}/{id}/resolve` (`note`): as partes ou a Via Media (que tem de escrever a nota). Fica `RESOLVED`.
+- Cada passo avisa as outras pessoas da conversa (`NotificationService.notify`, tópico `PAYMENTS`) com o link
+  `/<área>/problems/{kind}/{id}`. Quem não é parte do pagamento recebe `404`; papéis sem acesso (instalador,
+  operações) recebem `403`. Estados com `LifecycleEnum`: `OPEN → ANSWERED → ESCALATED → RESOLVED`.
+
+Collection: `Docs/postman/via-media-problemas-pagamentos.postman_collection.json` (dados:
+`Docs/postman/problemas-pagamentos-dev.sql`).
+
 ### Limpeza RGPD (PA-12)
 
 `DataRetentionJob` corre todos os dias às 03:30 (hora de Lisboa) e apaga, em lotes:
