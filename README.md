@@ -332,6 +332,18 @@ Collection: `Docs/postman/via-media-motorista-independente.postman_collection.js
 
 Collection: `Docs/postman/via-media-estado-da-conta.postman_collection.json`.
 
+### Alertas e recursos (T-01.04)
+
+- `GET /api/v1/me/account-alerts`: os alertas e bloqueios da pessoa autenticada, do mais recente para o mais antigo (motivo, mensagem, prazo, quando os viu, se estão em vigor e o recurso).
+- `POST /api/v1/me/account-alerts/{id}/seen`: regista quando a pessoa abriu o aviso (prova de que o viu); repetir não muda a data.
+- `POST /api/v1/me/account-alerts/{id}/appeal` (`{ "text": "..." }`, 20 a 2000 caracteres): envia o recurso, que fica `PENDING`; o aviso fica também marcado como visto.
+  - Um só recurso por alerta e só enquanto o alerta está em vigor: senão `422 domain_rule_violation`.
+  - Texto curto ou vazio: `400 invalid_request` com `fields.text`.
+- Os três respondem também a quem tem a conta bloqueada (estão em `/api/v1/me`). Os avisos de outra pessoa dão `404`.
+- A decisão do recurso pela Via Media (aceitar encerra o alerta) fica para T-08.12. Os anexos do recurso ainda não existem.
+
+Collection: `Docs/postman/via-media-alertas-e-recursos.postman_collection.json` (dados em `alertas-e-recursos-dev.sql`).
+
 ### O meu perfil e segurança (T-01.01)
 
 - `PUT /api/v1/me/contact` (`{ "name", "phone" }`): o nome (até 150) e o telefone com o indicativo e 9 a 12 algarismos
