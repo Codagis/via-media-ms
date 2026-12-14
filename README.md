@@ -355,6 +355,26 @@ Collection: `Docs/postman/via-media-estado-da-conta.postman_collection.json`.
 
 Collection: `Docs/postman/via-media-perfil-e-seguranca.postman_collection.json`.
 
+### Dados da empresa, documentos e IBAN (T-01.05)
+
+- `GET /api/v1/organizations/current/company` (`AGENCY_ADMIN`, `FLEET_MANAGER`, `ADVERTISER_USER`): os dados do cadastro,
+  o estado da validação (`approvalNote` só na recusada), o IBAN validado mascarado (`PT•••• 0154`) e o pedido de IBAN
+  mais recente (`ibanRequest`: `status`, `note`, `proofSent`, `requestedAt`).
+- `PUT /api/v1/organizations/current/company` (mesmos papéis): nome, e-mail (único entre as contas), morada, código
+  postal, distrito, concelho e responsável. O NIF não muda por aqui (dado fiscal). Devolve os dados, como o `GET`.
+- `POST /api/v1/organizations/current/iban-requests` (`FLEET_MANAGER`, `{ "iban", "proofFileId" }`): IBAN novo com o
+  comprovativo bancário. O dígito de controlo errado dá `422` em `fields.iban`; com um pedido por validar dá `409`. O
+  IBAN da conta só muda quando a Via Media aprova o pedido (T-08.02): até lá, os pagamentos usam o validado.
+- `POST /api/v1/documents` aceita também `COMPANY_CERTIFICATE` e `MANAGER_ID` da agência, da marca e da frota (titular
+  `ORGANIZATION`). O verso (`backFileId`) só é obrigatório no Cartão de Cidadão e no certificado de matrícula. Com um
+  documento do mesmo tipo por validar dá `409`; o recusado volta a enviar-se.
+- `GET /api/v1/documents?ownerType=&ownerId=` (`AGENCY_ADMIN`, `FLEET_MANAGER`, `ADVERTISER_USER`,
+  `INDEPENDENT_DRIVER`): os documentos da conta, do mais recente para o mais antigo, com o estado, o motivo da recusa
+  (`reviewNote`) e os ficheiros da frente e do verso.
+- As escritas ficam em `/organizations/current` (e não em `/me`), para respeitarem a conta bloqueada e o segundo fator.
+
+Collection: `Docs/postman/via-media-dados-da-empresa.postman_collection.json` (SQL: `documentos-da-empresa-dev.sql`).
+
 ### Limpeza RGPD (PA-12)
 
 `DataRetentionJob` corre todos os dias às 03:30 (hora de Lisboa) e apaga, em lotes:

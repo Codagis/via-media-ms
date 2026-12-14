@@ -3,7 +3,9 @@ package com.br.backend.viamedia.organization.repository;
 import com.br.backend.viamedia.document.enums.DocumentOwnerType;
 import com.br.backend.viamedia.document.enums.DocumentStatus;
 import com.br.backend.viamedia.organization.dto.AccountRequirementRowDto;
+import com.br.backend.viamedia.organization.dto.CompanyDto;
 import com.br.backend.viamedia.organization.dto.OrganizationSummaryDto;
+import com.br.backend.viamedia.organization.enums.AccountApproval;
 import com.br.backend.viamedia.organization.enums.AccountRequirement;
 import com.br.backend.viamedia.organization.enums.IbanRequestStatus;
 import com.br.backend.viamedia.organization.enums.OrganizationType;
@@ -52,6 +54,46 @@ public class OrganizationRepositoryImpl implements OrganizationCustomRepository 
 				""";
 
 		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(OrganizationSummaryDto.class)).stream().findFirst();
+	}
+
+	@Override
+	public Optional<CompanyDto> findCompany(UUID organizationId) {
+
+		String contaRecusada = AccountApproval.REJECTED.name();
+		Integer letrasPais = 2;
+		String mascaraIban = "•••• ";
+		Integer algarismosVisiveis = 4;
+
+		MapSqlParameterSource params = new MapSqlParameterSource()
+				.addValue("organizationId", organizationId)
+				.addValue("contaRecusada", contaRecusada)
+				.addValue("letrasPais", letrasPais)
+				.addValue("mascaraIban", mascaraIban)
+				.addValue("algarismosVisiveis", algarismosVisiveis);
+
+		String sql = """
+				SELECT
+				    org.id id,
+				    org.type type,
+				    org.name name,
+				    org.nif taxNumber,
+				    org.email email,
+				    org.address address,
+				    org.postal_code postalCode,
+				    org.district district,
+				    org.municipality municipality,
+				    org.manager_name managerName,
+				    org.manager_email managerEmail,
+				    org.manager_phone managerPhone,
+				    org.approval approval,
+				    CASE WHEN org.approval = :contaRecusada THEN org.approval_note END approvalNote,
+				    CASE WHEN org.iban IS NOT NULL THEN CONCAT(LEFT(org.iban, :letrasPais), :mascaraIban, RIGHT(org.iban, :algarismosVisiveis)) END iban,
+				    org.created_at createdAt
+				FROM organization org
+				WHERE org.id = :organizationId
+				""";
+
+		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(CompanyDto.class)).stream().findFirst();
 	}
 
 	@Override

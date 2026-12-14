@@ -1,0 +1,662 @@
+{
+  "info": {
+    "name": "Via Media · Dados da empresa, documentos e IBAN (T-01.05)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Dados da empresa, certidão permanente e documento do gerente, e pedido de IBAN novo.\n\n**Como testar:**\n1. Na aba *Authorization* da collection, peça o token (*Get New Access Token*) com o responsável de uma frota (`FLEET_MANAGER`). A pasta 3 é só da frota; as pastas 1 e 2 servem também a agência e a marca.\n2. Corra a pasta **1. Dados da empresa**.\n3. Corra a pasta **2. Documentos da empresa** (no passo 2, escolha um PDF verdadeiro no *Body*).\n4. Para ver um documento recusado e o reenvio, corra `Docs/postman/documentos-da-empresa-dev.sql` (passo 1, com o e-mail da pessoa) e volte ao passo 5 da pasta 2.\n5. Corra a pasta **3. IBAN (frota)**. O passo 2 do SQL dá à conta um IBAN validado, para ver o pedido novo ao lado do atual em «Ver os dados da empresa»."
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "via-media-swagger",
+        "type": "string"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+        "type": "string"
+      },
+      {
+        "key": "useBrowser",
+        "value": false,
+        "type": "boolean"
+      },
+      {
+        "key": "challengeAlgorithm",
+        "value": "S256",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "openid",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      },
+      {
+        "key": "tokenName",
+        "value": "Via Media",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "fileId",
+      "value": ""
+    },
+    {
+      "key": "uploadUrl",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Dados da empresa",
+      "item": [
+        {
+          "name": "Ver os dados da empresa",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/current/company",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                "current",
+                "company"
+              ]
+            },
+            "description": "Os dados do cadastro, o IBAN validado (mascarado) e o pedido de IBAN mais recente (`ibanRequest`). Só `AGENCY_ADMIN`, `FLEET_MANAGER` e `ADVERTISER_USER`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: dados da empresa', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Alterar os dados da empresa",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/current/company",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                "current",
+                "company"
+              ]
+            },
+            "description": "Altera nome, e-mail, morada e responsável. O NIF não muda por aqui. Use um e-mail que não seja de outra conta.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Frota Exemplo, Lda.\",\n  \"email\": \"geral@frota-exemplo.pt\",\n  \"address\": \"Rua das Flores, 10\",\n  \"postalCode\": \"1000-100\",\n  \"district\": \"Lisboa\",\n  \"municipality\": \"Lisboa\",\n  \"managerName\": \"Ana Gestora\",\n  \"managerEmail\": \"ana@frota-exemplo.pt\",\n  \"managerPhone\": \"+351 912 345 678\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: dados gravados', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Dados inválidos (400)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/current/company",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                "current",
+                "company"
+              ]
+            },
+            "description": "Todos os erros vêm numa só resposta, em `fields`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\",\n  \"email\": \"nao-e-email\",\n  \"postalCode\": \"1000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400: erros por campo', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  pm.expect(pm.response.json().fields).to.have.property('postalCode');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Documentos da empresa",
+      "item": [
+        {
+          "name": "1. Link de envio da certidão",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/files/uploads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "files",
+                "uploads"
+              ]
+            },
+            "description": "Pede o link de envio do ficheiro. Guarda o `fileId` e o link em variáveis.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"certidao-permanente.pdf\",\n  \"contentType\": \"application/pdf\",\n  \"sizeBytes\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: link de envio recebido', () => pm.response.to.have.status(200));",
+                  "const slot = pm.response.json();",
+                  "pm.collectionVariables.set('fileId', slot.fileId);",
+                  "pm.collectionVariables.set('uploadUrl', slot.url);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Enviar a certidão para o armazenamento",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/pdf"
+              }
+            ],
+            "url": {
+              "raw": "{{uploadUrl}}"
+            },
+            "description": "Envia o PDF direto para o armazenamento. Na aba *Body*, escolha um PDF verdadeiro.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": ""
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: ficheiro enviado', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Enviar a certidão permanente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents"
+              ]
+            },
+            "description": "A certidão permanente só tem frente. O documento do gerente usa `MANAGER_ID` (verso opcional, em `backFileId`).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"COMPANY_CERTIFICATE\",\n  \"frontFileId\": \"{{fileId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201: documento enviado', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Repetir com o documento por validar (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents"
+              ]
+            },
+            "description": "Enquanto houver um documento do mesmo tipo por validar, não se envia outro.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"COMPANY_CERTIFICATE\",\n  \"frontFileId\": \"{{fileId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409: já está por validar', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Os documentos da empresa",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents?ownerType=ORGANIZATION",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "ownerType",
+                  "value": "ORGANIZATION"
+                }
+              ]
+            },
+            "description": "O estado de cada documento e, no recusado, o motivo (`reviewNote`). Depois de correr `documentos-da-empresa-dev.sql` (passo 1), a certidão aparece `REJECTED` com o motivo: repita os passos 1 a 3 para a reenviar."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: lista de documentos', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. IBAN (frota)",
+      "item": [
+        {
+          "name": "IBAN com dígito de controlo errado (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/current/iban-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                "current",
+                "iban-requests"
+              ]
+            },
+            "description": "Critério 1: recusado na hora, com o erro no campo `iban`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"iban\": \"PT50 0002 0123 1234 5678 9015 5\",\n  \"proofFileId\": \"{{fileId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422: IBAN recusado', () => {",
+                  "  pm.response.to.have.status(422);",
+                  "  pm.expect(pm.response.json().fields).to.have.property('iban');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "1. Link de envio do comprovativo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/files/uploads",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "files",
+                "uploads"
+              ]
+            },
+            "description": "Pede o link de envio do ficheiro. Guarda o `fileId` e o link em variáveis.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"comprovativo-iban.pdf\",\n  \"contentType\": \"application/pdf\",\n  \"sizeBytes\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: link de envio recebido', () => pm.response.to.have.status(200));",
+                  "const slot = pm.response.json();",
+                  "pm.collectionVariables.set('fileId', slot.fileId);",
+                  "pm.collectionVariables.set('uploadUrl', slot.url);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Enviar o comprovativo para o armazenamento",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/pdf"
+              }
+            ],
+            "url": {
+              "raw": "{{uploadUrl}}"
+            },
+            "description": "Envia o PDF direto para o armazenamento. Na aba *Body*, escolha um PDF verdadeiro.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": ""
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200: ficheiro enviado', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Pedir o IBAN novo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/current/iban-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                "current",
+                "iban-requests"
+              ]
+            },
+            "description": "Fica `PENDING` até a Via Media o validar (T-08.02). Até lá, o IBAN da conta continua o validado (critério 2). Só `FLEET_MANAGER`.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"iban\": \"PT73 0035 0000 0001 2345 6789 1\",\n  \"proofFileId\": \"{{fileId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201: pedido criado', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Repetir com um pedido por validar (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/organizations/current/iban-requests",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "organizations",
+                "current",
+                "iban-requests"
+              ]
+            },
+            "description": "Só há um pedido por validar de cada vez.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"iban\": \"PT73 0035 0000 0001 2345 6789 1\",\n  \"proofFileId\": \"{{fileId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409: já há um pedido', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
