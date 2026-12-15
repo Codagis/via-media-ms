@@ -776,7 +776,7 @@ das participações e do GPS.
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| `AGENCY_ADMIN`, `AGENCY_USER` | `/agency/campaigns/:id` · Web | P1 | ⬜ | T-02.02, T-04.02 |
+| `AGENCY_ADMIN`, `AGENCY_USER` | `/agency/campaigns/:id` · Web | P1 | ✅ | T-02.02, T-04.02 |
 
 **Origem:** US-14.02, US-08.05, US-07.06, US-11.04 (vista da agência), US-13.02 (mapa), US-17.03 (+ PA-01)
 
@@ -805,6 +805,16 @@ das participações e do GPS.
 2. Dado o cancelamento, então todos os carros reservados ficam livres para outras campanhas.
 3. Dado um plano sem "Km", então não vejo km nem mapa, e vejo o aviso de que a função pertence a outro plano.
 4. A resposta da API não contém nome nem contacto de motoristas.
+
+**Estado do back-end:** feito (15/12/2026): `GET /api/v1/campaigns/{id}/dashboard` (estado e datas, contrato, vagas
+por zona, funil, confirmações, km por dia e por matrícula, danos, incidentes, atividade e recibos),
+`GET .../vehicles` (filtros por estado e matrícula), `GET .../photos?plate=`, `GET .../positions` (última posição
+com 1 h de atraso), `GET .../receipts/archive` (ZIP com nomes neutros), `POST .../vehicles/{campaignVehicleId}/release`
+(retirar carro sem resposta, P3) e `POST .../cancel` (motivo obrigatório, P2; migration V23 com `cancel_reason`). Sem
+a função Quilómetros no plano: km a zero, aviso em `kmTrackingNotice` e mapa recusado (`422`). Em `INSTALLING` só
+cancela sem carros instalados; `FINAL_CONFIRMED → RELEASED` passou a ser permitido. Falta, de outros cards: os
+«avisados» do funil ficam `null` até a divulgação (PA-02) registar quem foi avisado; os dados reais de carros, km e
+fotos chegam com T-04.02, T-07.x e o GPS; cópias das fotos sem metadados ficam para a vista da marca (US-13.03).
 
 ---
 

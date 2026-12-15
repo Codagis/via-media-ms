@@ -471,6 +471,38 @@ Collection: `Docs/postman/via-media-formulario-da-campanha.postman_collection.js
 Collection: `Docs/postman/via-media-lista-de-campanhas.postman_collection.json` (SQL: `lista-de-campanhas-dev.sql`, que
 cria duas marcas e cinco campanhas `[Postman]` com resultados conhecidos para cada filtro).
 
+### Painel da campanha (T-02.03)
+
+Rotas de `AGENCY_ADMIN` e `AGENCY_USER`; a campanha de outra conta responde `404`. Nenhuma resposta traz o nome, o
+contacto ou o id do motorista (o beneficiário independente de um recibo aparece como «Motorista independente»).
+
+- `GET /api/v1/campaigns/{id}/dashboard`: a campanha (`CampaignDto`, com o contrato), `slots` (contratadas,
+  reservadas, confirmadas, instaladas, ativas, por instalar, faltas, libertadas), `zones` (as mesmas contagens por
+  zona), `participation` (`notified` fica `null` até a PA-02, `offered`, `accepted`, `assigned`), `confirmation`
+  (matrículas sem resposta e vagas por preencher), `kmTotal`/`kmByDay`/`kmByPlate`, `daysTotal`/`daysRemaining`,
+  `damages` (com link temporário da foto), `incidents` (sem a descrição), `events` (últimos 50 de `domain_event`) e
+  `receipts`. Sem a função `KM_TRACKING` no plano da conta: `kmTracking=false`, km a zero e o aviso em
+  `kmTrackingNotice`.
+- `GET /api/v1/campaigns/{id}/vehicles?status=&plate=`: os carros (matrícula, modelo, categoria, zona, estado,
+  marcação, confirmação, km, `openIncident`).
+- `GET /api/v1/campaigns/{id}/photos?plate=`: fotos de instalação e remoção da matrícula com link temporário, sem GPS
+  nem quem tirou.
+- `GET /api/v1/campaigns/{id}/positions`: última posição aceite de cada carro `ACTIVE` com pelo menos 1 hora; sem a
+  função Quilómetros dá `422`.
+- `GET /api/v1/campaigns/{id}/receipts/archive`: ZIP com os recibos enviados (`recibo-<prestação>-<ref>.<ext>`);
+  sem recibos dá `422`.
+- `POST /api/v1/campaigns/{id}/vehicles/{campaignVehicleId}/release`: retira um carro `AWAITING_CONFIRMATION`
+  (resposta `NO_RESPONSE`, carro `RELEASED`), reabre a vaga (`FILLED` volta a `OPEN`), regista o evento e avisa o
+  gestor da frota ou o independente. Outro estado dá `422`.
+- `POST /api/v1/campaigns/{id}/cancel` com `{"reason": "..."}` (obrigatório, até 500): de `DRAFT` até `INSTALLING`
+  (este só sem carros instalados). Liberta todas as reservas, fecha as inscrições, guarda o motivo (`cancel_reason`,
+  V23), regista o evento e avisa os participantes. `ACTIVE` ou depois, ou já cancelada, dá `422`. Não há cobrança do
+  plano (só começa com a campanha ativa).
+
+Collection: `Docs/postman/via-media-painel-da-campanha.postman_collection.json` (SQL: `painel-da-campanha-dev.sql`, que
+cria duas campanhas `[Postman] Painel` com carros, km, GPS e um incidente, porque a reserva do T-04.02 ainda não
+existe).
+
 ### Limpeza RGPD (PA-12)
 
 `DataRetentionJob` corre todos os dias às 03:30 (hora de Lisboa) e apaga, em lotes:
