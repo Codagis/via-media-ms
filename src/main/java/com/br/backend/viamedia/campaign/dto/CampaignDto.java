@@ -65,3 +65,4 @@ public record CampaignDto(
 		Instant publishedAt,
 		long version) {
 }
+
