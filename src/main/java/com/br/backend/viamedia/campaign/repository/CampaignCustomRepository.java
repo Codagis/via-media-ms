@@ -1,0 +1,19 @@
+package com.br.backend.viamedia.campaign.repository;
+
+import com.br.backend.viamedia.campaign.dto.ContractRowDto;
+
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Consultas de leitura das campanhas.
+ *
+ * @author kauaferr0412
+ * @version 1.0.0
+ * @since 15/12/2026
+ */
+public interface CampaignCustomRepository {
+
+	Optional<ContractRowDto> findLatestContract(UUID campaignId);
+
+}
