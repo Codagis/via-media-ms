@@ -1,0 +1,762 @@
+{
+	"auth": {
+		"type": "oauth2",
+		"oauth2": [
+			{
+				"key": "grant_type",
+				"value": "authorization_code_with_pkce",
+				"type": "string"
+			},
+			{
+				"key": "authUrl",
+				"value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+				"type": "string"
+			},
+			{
+				"key": "accessTokenUrl",
+				"value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+				"type": "string"
+			},
+			{
+				"key": "clientId",
+				"value": "via-media-swagger",
+				"type": "string"
+			},
+			{
+				"key": "redirect_uri",
+				"value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+				"type": "string"
+			},
+			{
+				"key": "useBrowser",
+				"value": false,
+				"type": "boolean"
+			},
+			{
+				"key": "challengeAlgorithm",
+				"value": "S256",
+				"type": "string"
+			},
+			{
+				"key": "scope",
+				"value": "openid",
+				"type": "string"
+			},
+			{
+				"key": "client_authentication",
+				"value": "body",
+				"type": "string"
+			},
+			{
+				"key": "addTokenTo",
+				"value": "header",
+				"type": "string"
+			},
+			{
+				"key": "tokenName",
+				"value": "Via Media",
+				"type": "string"
+			}
+		]
+	},
+	"info": {
+		"name": "Via Media · Painel da campanha (T-02.03)",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"description": "Painel da campanha da agência: resumo (`GET /campaigns/{id}/dashboard`), carros, fotos por matrícula, mapa com uma hora de atraso, recibos em ZIP, retirar carro sem resposta e cancelar a campanha.\n\n**Como testar:**\n1. Corra `Docs/postman/painel-da-campanha-dev.sql` no Postgres de desenvolvimento, com o e-mail da pessoa da agência (descomente o passo 0 para ver os km e o mapa). Cria «[Postman] Painel ativo» (ACTIVE, PM-01/PM-03 na rua, PM-02 libertado, incidente no PM-03) e «[Postman] Painel a cancelar» (OPEN, PM-04 reservado, PM-05 sem resposta). Pode correr-se de novo.\n2. Na aba *Authorization* da collection, peça o token (*Get New Access Token*) com essa pessoa (`AGENCY_ADMIN` ou `AGENCY_USER`).\n3. Corra a collection inteira pela ordem (*Run collection*). Os pedidos 9 a 15 alteram dados: para repetir, corra o SQL outra vez.\n\n**Fora da collection:** `403` com outro papel (frota ou marca), `404` com outra agência, e o ZIP com recibos (precisa de recibos enviados, que vêm do módulo de pagamentos)."
+	},
+	"item": [
+		{
+			"name": "1. Campanhas do painel",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns?q=Painel&size=20",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns"
+					],
+					"query": [
+						{
+							"key": "q",
+							"value": "Painel"
+						},
+						{
+							"key": "size",
+							"value": "20"
+						}
+					]
+				},
+				"description": "As duas campanhas `[Postman] Painel`; guarda os ids."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"const body = pm.response.json();",
+							"pm.test('200: lista', () => pm.response.to.have.status(200));",
+							"const ativa = body.content.find(linha => linha.title === '[Postman] Painel ativo');",
+							"const aberta = body.content.find(linha => linha.title === '[Postman] Painel a cancelar');",
+							"pm.test('As duas campanhas existem (correu o SQL?)', () => { if (!ativa || !aberta) throw new Error('falta correr painel-da-campanha-dev.sql'); });",
+							"pm.collectionVariables.set('activeId', ativa.id);",
+							"pm.collectionVariables.set('openId', aberta.id);"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "2. Painel da campanha ativa",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{activeId}}/dashboard",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{activeId}}",
+						"dashboard"
+					]
+				},
+				"description": "Resumo: vagas por zona, funil, confirmações, km (só com a função Quilómetros), incidentes, atividade e recibos. Nunca traz o nome nem o contacto do motorista."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"const body = pm.response.json();",
+							"pm.test('200: painel', () => pm.response.to.have.status(200));",
+							"pm.test('Vagas: 3 contratadas, 2 reservadas, 2 ativas, 1 libertada', () => igual([body.slots.contracted, body.slots.reserved, body.slots.active, body.slots.released], [3, 2, 2, 1], 'slots'));",
+							"pm.test('Uma zona nacional', () => igual(body.zones.map(zona => zona.label), ['Nacional'], 'zonas'));",
+							"pm.test('Funil: 2 ofertas e 2 contas com carros', () => igual([body.participation.offered, body.participation.assigned], [2, 2], 'funil'));",
+							"pm.test('Incidente aberto no PM-03-AA', () => igual([body.incidents[0].plate, body.incidents[0].status], ['PM-03-AA', 'OPEN'], 'incidente'));",
+							"pm.test('Km conforme o plano', () => {",
+							"  if (body.kmTracking) { igual(body.kmTotal, 200.5, 'kmTotal'); igual(body.kmTrackingNotice, null, 'aviso'); }",
+							"  if (!body.kmTracking) { igual(body.kmTotal, 0, 'kmTotal'); igual(body.kmByDay, [], 'kmByDay'); igual(typeof body.kmTrackingNotice, 'string', 'aviso'); }",
+							"});",
+							"pm.test('Sem dados do motorista', () => { const texto = pm.response.text(); ['driverId', 'driverName', 'phone'].forEach(campo => { if (texto.includes(campo)) throw new Error(campo); }); });",
+							"pm.collectionVariables.set('kmTracking', String(body.kmTracking));"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "3. Carros da campanha ativa",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{activeId}}/vehicles",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{activeId}}",
+						"vehicles"
+					]
+				},
+				"description": "Matrícula, categoria, zona e estado de cada carro."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"const body = pm.response.json();",
+							"pm.test('200: carros', () => pm.response.to.have.status(200));",
+							"pm.test('Três carros', () => igual(body.map(carro => carro.plate).sort(), ['PM-01-AA', 'PM-02-AA', 'PM-03-AA'], 'matrículas'));",
+							"pm.test('PM-03-AA com incidente aberto', () => igual(body.find(carro => carro.plate === 'PM-03-AA').openIncident, true, 'openIncident'));"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "4. Carros ativos (filtro)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{activeId}}/vehicles?status=ACTIVE&plate=pm-0",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{activeId}}",
+						"vehicles"
+					],
+					"query": [
+						{
+							"key": "status",
+							"value": "ACTIVE"
+						},
+						{
+							"key": "plate",
+							"value": "pm-0"
+						}
+					]
+				},
+				"description": "Filtro por estado (pode repetir-se) e por parte da matrícula."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"const body = pm.response.json();",
+							"pm.test('Só os dois ativos', () => igual(body.map(carro => carro.plate).sort(), ['PM-01-AA', 'PM-03-AA'], 'matrículas'));"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "5. Fotos do PM-01-AA",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{activeId}}/photos?plate=PM-01-AA",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{activeId}}",
+						"photos"
+					],
+					"query": [
+						{
+							"key": "plate",
+							"value": "PM-01-AA"
+						}
+					]
+				},
+				"description": "Fotos de instalação e remoção da matrícula, com link temporário. O SQL não cria fotos: vem uma lista vazia."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"pm.test('200: lista de fotos', () => { pm.response.to.have.status(200); igual(Array.isArray(pm.response.json()), true, 'lista'); });"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "6. Mapa (uma hora de atraso)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{activeId}}/positions",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{activeId}}",
+						"positions"
+					]
+				},
+				"description": "Última posição de cada carro ativo com pelo menos uma hora. Sem a função Quilómetros no plano: 422."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"if (pm.collectionVariables.get('kmTracking') === 'true') {",
+							"  const body = pm.response.json();",
+							"  pm.test('200: posições de há 2 horas', () => { pm.response.to.have.status(200); igual(body.map(pos => pos.lat), [38.7223, 38.7223], 'latitudes'); });",
+							"}",
+							"if (pm.collectionVariables.get('kmTracking') !== 'true') {",
+							"  pm.test('422: o plano não inclui o mapa', () => { pm.response.to.have.status(422); igual(pm.response.json().code, 'domain_rule_violation', 'code'); });",
+							"}"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "7. Recibos em ZIP (sem recibos)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{activeId}}/receipts/archive",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{activeId}}",
+						"receipts",
+						"archive"
+					]
+				},
+				"description": "Sem recibos enviados na campanha: 422. Com recibos, devolve um ZIP com nomes neutros (recibo-<prestação>-<ref>.pdf)."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"pm.test('422: ainda não há recibos', () => { pm.response.to.have.status(422); igual(pm.response.json().detail, 'Ainda não há recibos nesta campanha.', 'detail'); });"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "8. Carros sem resposta (campanha aberta)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{openId}}/vehicles?status=AWAITING_CONFIRMATION&status=RESERVED",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{openId}}",
+						"vehicles"
+					],
+					"query": [
+						{
+							"key": "status",
+							"value": "AWAITING_CONFIRMATION"
+						},
+						{
+							"key": "status",
+							"value": "RESERVED"
+						}
+					]
+				},
+				"description": "Guarda o id do PM-05-AA, à espera de confirmação."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"const body = pm.response.json();",
+							"pm.test('PM-05-AA à espera de confirmação', () => igual(body.find(carro => carro.plate === 'PM-05-AA').status, 'AWAITING_CONFIRMATION', 'estado'));",
+							"pm.collectionVariables.set('awaitingId', body.find(carro => carro.plate === 'PM-05-AA').id);",
+							"pm.collectionVariables.set('reservedId', body.find(carro => carro.plate === 'PM-04-AA').id);"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "9. Retirar carro sem resposta",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{openId}}/vehicles/{{awaitingId}}/release",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{openId}}",
+						"vehicles",
+						"{{awaitingId}}",
+						"release"
+					]
+				},
+				"description": "A vaga reabre e o participante é avisado."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"const body = pm.response.json();",
+							"pm.test('200: carro libertado', () => { pm.response.to.have.status(200); igual([body.status, body.confirmationAnswer], ['RELEASED', 'NO_RESPONSE'], 'estado'); });"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "10. Retirar carro que não está à espera",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{openId}}/vehicles/{{reservedId}}/release",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{openId}}",
+						"vehicles",
+						"{{reservedId}}",
+						"release"
+					]
+				},
+				"description": "Só carros AWAITING_CONFIRMATION: 422."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"pm.test('422', () => { pm.response.to.have.status(422); igual(pm.response.json().detail, 'Só é possível retirar carros que estão à espera de confirmação.', 'detail'); });"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "11. Cancelar sem motivo",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{openId}}/cancel",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{openId}}",
+						"cancel"
+					]
+				},
+				"description": "Motivo obrigatório: 400 com fields.reason.",
+				"body": {
+					"mode": "raw",
+					"raw": "{\"reason\": \"\"}"
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"pm.test('400 com fields.reason', () => { pm.response.to.have.status(400); igual(pm.response.json().fields.reason, 'Indique o motivo do cancelamento.', 'fields.reason'); });"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "12. Cancelar campanha ativa",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{activeId}}/cancel",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{activeId}}",
+						"cancel"
+					]
+				},
+				"description": "Campanha ACTIVE: recusado (422).",
+				"body": {
+					"mode": "raw",
+					"raw": "{\"reason\": \"A marca desistiu.\"}"
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"pm.test('422: já está na rua', () => { pm.response.to.have.status(422); igual(pm.response.json().detail, 'Só é possível cancelar a campanha antes de ficar ativa.', 'detail'); });"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "13. Cancelar campanha aberta",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{openId}}/cancel",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{openId}}",
+						"cancel"
+					]
+				},
+				"description": "Liberta as reservas (PM-04-AA fica livre) e avisa os participantes.",
+				"body": {
+					"mode": "raw",
+					"raw": "{\"reason\": \"A marca desistiu da ação.\"}"
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"const body = pm.response.json();",
+							"pm.test('200: cancelada', () => { pm.response.to.have.status(200); igual([body.status, body.enrollmentClosed], ['CANCELLED', true], 'estado'); });"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "14. Carros depois do cancelamento",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{openId}}/vehicles",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{openId}}",
+						"vehicles"
+					]
+				},
+				"description": "Todos libertados; a atividade mostra o cancelamento."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"const body = pm.response.json();",
+							"pm.test('Todos RELEASED', () => igual([...new Set(body.map(carro => carro.status))], ['RELEASED'], 'estados'));"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "15. Cancelar outra vez",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{openId}}/cancel",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{openId}}",
+						"cancel"
+					]
+				},
+				"description": "Já cancelada: 422.",
+				"body": {
+					"mode": "raw",
+					"raw": "{\"reason\": \"Outra vez.\"}"
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"pm.test('422', () => { pm.response.to.have.status(422); igual(pm.response.json().detail, 'A campanha já está cancelada.', 'detail'); });"
+						]
+					}
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8080"
+		},
+		{
+			"key": "keycloakUrl",
+			"value": "http://localhost:8180"
+		},
+		{
+			"key": "activeId",
+			"value": ""
+		},
+		{
+			"key": "openId",
+			"value": ""
+		},
+		{
+			"key": "awaitingId",
+			"value": ""
+		},
+		{
+			"key": "reservedId",
+			"value": ""
+		},
+		{
+			"key": "kmTracking",
+			"value": ""
+		}
+	]
+}

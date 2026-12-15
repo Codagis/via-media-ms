@@ -46,7 +46,7 @@ public enum CampaignVehicleStatus implements LifecycleEnum<CampaignVehicleStatus
 			Map.entry(RESERVED, Set.of(AWAITING_CONFIRMATION, CONFIRMED, RELEASED)),
 			Map.entry(AWAITING_CONFIRMATION, Set.of(CONFIRMED, RELEASED)),
 			Map.entry(CONFIRMED, Set.of(FINAL_CONFIRMED, NO_SHOW, RELEASED)),
-			Map.entry(FINAL_CONFIRMED, Set.of(INSTALLED, NO_SHOW, REJECTED_DAMAGE)),
+			Map.entry(FINAL_CONFIRMED, Set.of(INSTALLED, NO_SHOW, REJECTED_DAMAGE, RELEASED)),
 			Map.entry(INSTALLED, Set.of(ACTIVE)),
 			Map.entry(ACTIVE, Set.of(INCIDENT, REMOVED)),
 			Map.entry(INCIDENT, Set.of(ACTIVE, RELEASED)),

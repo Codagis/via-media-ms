@@ -156,6 +156,9 @@ public class Campaign extends AuditableEntity {
 	@Embedded
 	private CampaignMilestones milestones;
 
+	@Column(name = "cancel_reason", length = 500)
+	private String cancelReason;
+
 	@Getter(AccessLevel.NONE)
 	@OneToMany(mappedBy = "campaign", cascade = CascadeType.ALL, orphanRemoval = true)
 	private List<CampaignZone> zones = new ArrayList<>();
@@ -290,8 +293,10 @@ public class Campaign extends AuditableEntity {
 		this.milestones = timeline().completed();
 	}
 
-	public void cancel() {
+	public void cancel(String reason) {
+		this.cancelReason = DomainGuard.maxLength(DomainGuard.notBlank(reason, "O motivo do cancelamento"), 500, "O motivo do cancelamento");
 		moveTo(CampaignStatus.CANCELLED);
+		this.enrollmentClosed = true;
 		this.milestones = timeline().cancelled();
 	}
 
