@@ -451,9 +451,25 @@ Todos os pedidos são de `AGENCY_ADMIN` ou `AGENCY_USER`; a conta vem da sessão
   início não no passado, fim depois do início, instalação até ao início, remoção no fim ou depois, sem a função
   «Categorias» só Standard, interior com os itens, zonas da lista de distritos e concelhos, sem zonas repetidas e
   concelhos excluídos só num distrito inteiro.
-- Falta: a divulgação às contas elegíveis ao publicar (PA-02) e a lista das campanhas (T-02.01).
+- Falta: a divulgação às contas elegíveis ao publicar (PA-02).
 
 Collection: `Docs/postman/via-media-formulario-da-campanha.postman_collection.json` (SQL: `formulario-da-campanha-dev.sql`).
+
+### Lista de campanhas (T-02.01)
+
+- `GET /api/v1/campaigns?status=&advertiserOrgId=&from=&to=&q=&page=0&size=20` (`AGENCY_ADMIN`, `AGENCY_USER`; até
+  100 por página): as campanhas da conta da sessão, da mais recente para a mais antiga, em `PageResponse` (`content`,
+  `page`, `size`, `totalElements`, `totalPages`). Cada linha traz `id`, `advertiserOrgId`, `advertiserName`, `title`,
+  `logoUrl`, `brandColor`, `startsOn`, `endsOn`, `status`, `vehiclesRequired`, `vehiclesConfirmed` (vagas reservadas),
+  `monthlyAmount`, `createdAt` e `publishedAt`.
+- Filtros, todos na consulta SQL: `status` repete-se para vários estados (o front junta-os nos grupos «Abertas»,
+  «Ativas», …); `advertiserOrgId` é a marca cliente; `from`/`to` (`AAAA-MM-DD`) devolvem as campanhas que tocam o
+  período; `q` procura no título e no nome da marca, sem distinguir maiúsculas.
+- Erros: `to` antes de `from` dá `422` com `fields.to`; `page` negativa, `size` fora de 1–100 ou `q` com mais de 100
+  caracteres dão `400 invalid_request` com `fields`; um `status` desconhecido dá `400`. Papéis fora da agência: `403`.
+
+Collection: `Docs/postman/via-media-lista-de-campanhas.postman_collection.json` (SQL: `lista-de-campanhas-dev.sql`, que
+cria duas marcas e cinco campanhas `[Postman]` com resultados conhecidos para cada filtro).
 
 ### Limpeza RGPD (PA-12)
 

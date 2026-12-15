@@ -1,7 +1,9 @@
 package com.br.backend.viamedia.campaign.service;
 
 import com.br.backend.viamedia.campaign.dto.CampaignDto;
+import com.br.backend.viamedia.campaign.dto.CampaignListFilter;
 import com.br.backend.viamedia.campaign.dto.CampaignRequest;
+import com.br.backend.viamedia.campaign.dto.CampaignSummaryDto;
 import com.br.backend.viamedia.campaign.dto.CampaignZoneDto;
 import com.br.backend.viamedia.campaign.dto.CampaignZoneRequest;
 import com.br.backend.viamedia.campaign.dto.ContractRowDto;
@@ -28,6 +30,7 @@ import com.br.backend.viamedia.campaign.vo.PlanSnapshot;
 import com.br.backend.viamedia.campaign.vo.PricingInput;
 import com.br.backend.viamedia.campaign.vo.RemovalPlan;
 import com.br.backend.viamedia.campaign.vo.VinylApplication;
+import com.br.backend.viamedia.commons.dto.PageResponse;
 import com.br.backend.viamedia.commons.enums.VehicleCategory;
 import com.br.backend.viamedia.commons.exception.DomainRuleViolationException;
 import com.br.backend.viamedia.commons.exception.InvalidFieldsException;
@@ -53,6 +56,7 @@ import com.br.backend.viamedia.plan.repository.ServicePlanRepository;
 import com.br.backend.viamedia.security.authentication.AuthenticatedUser;
 import com.br.backend.viamedia.storage.service.FileConfirmationService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.core.type.TypeReference;
@@ -117,6 +121,16 @@ public class CampaignService {
 	private final TransactionTemplate transactions;
 
 	private final JsonMapper json;
+
+	public PageResponse<CampaignSummaryDto> list(AuthenticatedUser principal, CampaignListFilter filter, Pageable pageable) {
+		boolean periodInverted = Optional.ofNullable(filter.from())
+				.flatMap(from -> Optional.ofNullable(filter.to()).map(to -> to.isBefore(from)))
+				.orElse(false);
+		if (periodInverted) {
+			throw new InvalidFieldsException(Map.of("to", "O fim do período tem de ser depois do início."));
+		}
+		return PageResponse.of(campaigns.findByAgency(principal.organizationId(), filter, pageable));
+	}
 
 	public CampaignDto detail(AuthenticatedUser principal, UUID campaignId) {
 		return transactions.execute(status -> toDto(owned(principal, campaignId)));

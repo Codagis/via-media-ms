@@ -1,0 +1,985 @@
+{
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "via-media-swagger",
+        "type": "string"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+        "type": "string"
+      },
+      {
+        "key": "useBrowser",
+        "value": false,
+        "type": "boolean"
+      },
+      {
+        "key": "challengeAlgorithm",
+        "value": "S256",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "openid",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      },
+      {
+        "key": "tokenName",
+        "value": "Via Media",
+        "type": "string"
+      }
+    ]
+  },
+  "info": {
+    "name": "Via Media · Lista de campanhas (T-02.01)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Lista das campanhas da agência (`GET /api/v1/campaigns`) com filtros por estado, marca, período e pesquisa, e paginação.\n\n**Como testar:**\n1. Corra `Docs/postman/lista-de-campanhas-dev.sql` no Postgres de desenvolvimento, com o e-mail da pessoa da agência. Cria as marcas «Marca Postman A» e «Marca Postman B» e cinco campanhas `[Postman]`: Rascunho 50% off (DRAFT), Primavera (OPEN), Verão (FILLED), Outono (ACTIVE) e Cancelada (CANCELLED). Pode correr-se de novo.\n2. Na aba *Authorization* da collection, peça o token (*Get New Access Token*) com essa pessoa (`AGENCY_ADMIN` ou `AGENCY_USER`).\n3. Corra a collection inteira pela ordem (*Run collection*). O pedido 1 guarda os ids das marcas usados no pedido 8.\n\nOs pedidos filtram por `q=Postman`, por isso as outras campanhas da conta não mudam os resultados.\n\n**Fora da collection:** `403` com outro papel (entre com uma pessoa de frota ou marca e repita o pedido 1) e o isolamento entre contas (entre com outra agência: o pedido 1 devolve `totalElements` 0)."
+  },
+  "item": [
+    {
+      "name": "1. Todas as campanhas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?q={{tag}}&page=0&size=20",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "{{tag}}"
+            },
+            {
+              "key": "page",
+              "value": "0"
+            },
+            {
+              "key": "size",
+              "value": "20"
+            }
+          ]
+        },
+        "description": "As cinco campanhas `[Postman]`, da mais recente para a mais antiga. Verifica os campos de cada linha e guarda os ids das marcas."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "const titulos = body.content.map(linha => linha.title);",
+              "pm.test('200: lista', () => pm.response.to.have.status(200));",
+              "pm.test('Campanhas certas, da mais recente para a mais antiga', () => igual(titulos, [\"[Postman] Cancelada\", \"[Postman] Outono\", \"[Postman] Verão\", \"[Postman] Primavera\", \"[Postman] Rascunho 50% off\"], 'títulos'));",
+              "pm.test('Total certo', () => igual(body.totalElements, 5, 'totalElements'));",
+              "pm.test('Página 0 de 1, 20 por página', () => { igual(body.page, 0, 'page'); igual(body.size, 20, 'size'); igual(body.totalPages, 1, 'totalPages'); });",
+              "pm.test('Cada linha traz os campos da lista', () => {",
+              "  const campos = ['id', 'advertiserOrgId', 'advertiserName', 'title', 'logoUrl', 'brandColor', 'startsOn', 'endsOn', 'status', 'vehiclesRequired', 'vehiclesConfirmed', 'monthlyAmount', 'createdAt', 'publishedAt'];",
+              "  body.content.forEach(linha => igual(Object.keys(linha).sort(), campos.slice().sort(), 'campos de ' + linha.title));",
+              "});",
+              "pm.test('Primavera: marca, datas, estado e vagas', () => {",
+              "  const primavera = body.content.find(linha => linha.title === '[Postman] Primavera');",
+              "  igual([primavera.advertiserName, primavera.startsOn, primavera.endsOn, primavera.status, primavera.vehiclesConfirmed, primavera.vehiclesRequired, primavera.monthlyAmount],",
+              "    ['Marca Postman A', '2027-04-01', '2027-06-29', 'OPEN', 12, 30, 100], 'Primavera');",
+              "});",
+              "pm.test('Rascunho sem data de publicação', () => igual(body.content.find(linha => linha.status === 'DRAFT').publishedAt, null, 'publishedAt'));",
+              "pm.collectionVariables.set('brandAId', body.content.find(linha => linha.advertiserName === 'Marca Postman A').advertiserOrgId);",
+              "pm.collectionVariables.set('brandBId', body.content.find(linha => linha.advertiserName === 'Marca Postman B').advertiserOrgId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Paginação (página 2 de 3)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?q={{tag}}&page=1&size=2",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "{{tag}}"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "size",
+              "value": "2"
+            }
+          ]
+        },
+        "description": "Duas por página: a segunda página traz a 3.ª e a 4.ª campanhas."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "const titulos = body.content.map(linha => linha.title);",
+              "pm.test('200: página 2', () => pm.response.to.have.status(200));",
+              "pm.test('Campanhas certas, da mais recente para a mais antiga', () => igual(titulos, [\"[Postman] Verão\", \"[Postman] Primavera\"], 'títulos'));",
+              "pm.test('Total e páginas certos', () => { igual(body.totalElements, 5, 'totalElements'); igual(body.totalPages, 3, 'totalPages'); igual(body.page, 1, 'page'); igual(body.size, 2, 'size'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Abertas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?q={{tag}}&status=PUBLISHED&status=OPEN&status=FILLED",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "{{tag}}"
+            },
+            {
+              "key": "status",
+              "value": "PUBLISHED"
+            },
+            {
+              "key": "status",
+              "value": "OPEN"
+            },
+            {
+              "key": "status",
+              "value": "FILLED"
+            }
+          ]
+        },
+        "description": "O grupo «Abertas» do front: `status` repetido."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "const titulos = body.content.map(linha => linha.title);",
+              "pm.test('200: abertas', () => pm.response.to.have.status(200));",
+              "pm.test('Campanhas certas, da mais recente para a mais antiga', () => igual(titulos, [\"[Postman] Verão\", \"[Postman] Primavera\"], 'títulos'));",
+              "pm.test('Total certo', () => igual(body.totalElements, 2, 'totalElements'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Ativas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?q={{tag}}&status=INSTALLING&status=ACTIVE&status=REMOVING",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "{{tag}}"
+            },
+            {
+              "key": "status",
+              "value": "INSTALLING"
+            },
+            {
+              "key": "status",
+              "value": "ACTIVE"
+            },
+            {
+              "key": "status",
+              "value": "REMOVING"
+            }
+          ]
+        },
+        "description": "O grupo «Ativas» do front."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "const titulos = body.content.map(linha => linha.title);",
+              "pm.test('200: ativas', () => pm.response.to.have.status(200));",
+              "pm.test('Campanhas certas, da mais recente para a mais antiga', () => igual(titulos, [\"[Postman] Outono\"], 'títulos'));",
+              "pm.test('Total certo', () => igual(body.totalElements, 1, 'totalElements'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Concluídas e canceladas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?q={{tag}}&status=COMPLETED&status=CANCELLED",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "{{tag}}"
+            },
+            {
+              "key": "status",
+              "value": "COMPLETED"
+            },
+            {
+              "key": "status",
+              "value": "CANCELLED"
+            }
+          ]
+        },
+        "description": "O grupo «Concluídas» do front."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "const titulos = body.content.map(linha => linha.title);",
+              "pm.test('200: concluídas', () => pm.response.to.have.status(200));",
+              "pm.test('Campanhas certas, da mais recente para a mais antiga', () => igual(titulos, [\"[Postman] Cancelada\"], 'títulos'));",
+              "pm.test('Total certo', () => igual(body.totalElements, 1, 'totalElements'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Rascunhos",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?q={{tag}}&status=DRAFT",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "{{tag}}"
+            },
+            {
+              "key": "status",
+              "value": "DRAFT"
+            }
+          ]
+        },
+        "description": "Só os rascunhos."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "const titulos = body.content.map(linha => linha.title);",
+              "pm.test('200: rascunhos', () => pm.response.to.have.status(200));",
+              "pm.test('Campanhas certas, da mais recente para a mais antiga', () => igual(titulos, [\"[Postman] Rascunho 50% off\"], 'títulos'));",
+              "pm.test('Total certo', () => igual(body.totalElements, 1, 'totalElements'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Por marca (Marca Postman B)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?q={{tag}}&advertiserOrgId={{brandBId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "{{tag}}"
+            },
+            {
+              "key": "advertiserOrgId",
+              "value": "{{brandBId}}"
+            }
+          ]
+        },
+        "description": "Só as campanhas da marca B (id guardado pelo pedido 1)."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "const titulos = body.content.map(linha => linha.title);",
+              "pm.test('200: por marca', () => pm.response.to.have.status(200));",
+              "pm.test('Campanhas certas, da mais recente para a mais antiga', () => igual(titulos, [\"[Postman] Outono\", \"[Postman] Verão\"], 'títulos'));",
+              "pm.test('Total certo', () => igual(body.totalElements, 2, 'totalElements'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Por marca (Marca Postman A) e estado",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?q={{tag}}&advertiserOrgId={{brandAId}}&status=DRAFT&status=OPEN",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "{{tag}}"
+            },
+            {
+              "key": "advertiserOrgId",
+              "value": "{{brandAId}}"
+            },
+            {
+              "key": "status",
+              "value": "DRAFT"
+            },
+            {
+              "key": "status",
+              "value": "OPEN"
+            }
+          ]
+        },
+        "description": "Filtros combinados: marca A e rascunhos ou abertas."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "const titulos = body.content.map(linha => linha.title);",
+              "pm.test('200: marca e estado', () => pm.response.to.have.status(200));",
+              "pm.test('Campanhas certas, da mais recente para a mais antiga', () => igual(titulos, [\"[Postman] Primavera\", \"[Postman] Rascunho 50% off\"], 'títulos'));",
+              "pm.test('Total certo', () => igual(body.totalElements, 2, 'totalElements'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Por período",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?q={{tag}}&from=2027-03-15&to=2027-07-01",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "{{tag}}"
+            },
+            {
+              "key": "from",
+              "value": "2027-03-15"
+            },
+            {
+              "key": "to",
+              "value": "2027-07-01"
+            }
+          ]
+        },
+        "description": "As campanhas que tocam o período (`endsOn` >= `from` e `startsOn` <= `to`): fica de fora o Rascunho (acaba a 2 de março) e o Outono (começa em outubro)."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "const titulos = body.content.map(linha => linha.title);",
+              "pm.test('200: período', () => pm.response.to.have.status(200));",
+              "pm.test('Campanhas certas, da mais recente para a mais antiga', () => igual(titulos, [\"[Postman] Cancelada\", \"[Postman] Verão\", \"[Postman] Primavera\"], 'títulos'));",
+              "pm.test('Total certo', () => igual(body.totalElements, 3, 'totalElements'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Pesquisa pela marca, sem maiúsculas",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?q=marca postman b",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "marca postman b"
+            }
+          ]
+        },
+        "description": "`q` procura também no nome da marca, sem distinguir maiúsculas."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "const titulos = body.content.map(linha => linha.title);",
+              "pm.test('200: pesquisa pela marca', () => pm.response.to.have.status(200));",
+              "pm.test('Campanhas certas, da mais recente para a mais antiga', () => igual(titulos, [\"[Postman] Outono\", \"[Postman] Verão\"], 'títulos'));",
+              "pm.test('Total certo', () => igual(body.totalElements, 2, 'totalElements'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Pesquisa com %",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?q=50%25",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "50%25"
+            }
+          ]
+        },
+        "description": "O `%` é procurado como texto e não como curinga."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "pm.test('200: pesquisa com %', () => pm.response.to.have.status(200));",
+              "pm.test('Só campanhas com «50%» no título ou na marca', () => body.content.forEach(linha => { if (!(linha.title + linha.advertiserName).includes('50%')) { throw new Error('não tem 50%: ' + linha.title); } }));",
+              "pm.test('Inclui o Rascunho 50% off', () => igual(body.content.some(linha => linha.title === '[Postman] Rascunho 50% off'), true, 'Rascunho 50% off'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. Sem resultados",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?q=%5BPostman%5D%20Primavera&status=DRAFT",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "%5BPostman%5D%20Primavera"
+            },
+            {
+              "key": "status",
+              "value": "DRAFT"
+            }
+          ]
+        },
+        "description": "`[Postman] Primavera` existe mas não é rascunho: página vazia."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "const titulos = body.content.map(linha => linha.title);",
+              "pm.test('200: sem resultados', () => pm.response.to.have.status(200));",
+              "pm.test('Campanhas certas, da mais recente para a mais antiga', () => igual(titulos, [], 'títulos'));",
+              "pm.test('Total certo', () => igual(body.totalElements, 0, 'totalElements'));",
+              "pm.test('Zero páginas', () => igual(body.totalPages, 0, 'totalPages'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13. Período invertido (recusado)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?from=2027-03-01&to=2027-02-01",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "from",
+              "value": "2027-03-01"
+            },
+            {
+              "key": "to",
+              "value": "2027-02-01"
+            }
+          ]
+        },
+        "description": "O fim antes do início dá `422` com `fields.to`."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "pm.test('422: período invertido', () => pm.response.to.have.status(422));",
+              "pm.test('Código e campo', () => { igual(body.code, 'domain_rule_violation', 'code'); igual(body.fields.to, 'O fim do período tem de ser depois do início.', 'fields.to'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14. Página e tamanho inválidos (recusado)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?page=-1&size=101",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "-1"
+            },
+            {
+              "key": "size",
+              "value": "101"
+            }
+          ]
+        },
+        "description": "`page` negativa e `size` acima de 100: `400` com os dois campos de uma vez."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "pm.test('400: página e tamanho', () => pm.response.to.have.status(400));",
+              "pm.test('Código e campos', () => {",
+              "  igual(body.code, 'invalid_request', 'code');",
+              "  igual(body.fields.page, 'A página não pode ser negativa.', 'fields.page');",
+              "  igual(body.fields.size, 'Peça no máximo 100 campanhas por página.', 'fields.size');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15. Tamanho zero (recusado)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?size=0",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "size",
+              "value": "0"
+            }
+          ]
+        },
+        "description": "Pelo menos uma por página."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "pm.test('400: tamanho zero', () => pm.response.to.have.status(400));",
+              "pm.test('Campo size', () => igual(body.fields.size, 'Peça pelo menos uma campanha por página.', 'fields.size'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16. Pesquisa longa demais (recusado)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?q=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "q",
+              "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            }
+          ]
+        },
+        "description": "`q` com 101 caracteres."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "pm.test('400: pesquisa longa', () => pm.response.to.have.status(400));",
+              "pm.test('Campo q', () => { igual(body.code, 'invalid_request', 'code'); igual(body.fields.q, 'Pesquise com no máximo 100 caracteres.', 'fields.q'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17. Estado desconhecido (recusado)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns?status=ABERTA",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "ABERTA"
+            }
+          ]
+        },
+        "description": "Só os estados da campanha (`DRAFT`, `PUBLISHED`, `OPEN`, `FILLED`, `INSTALLING`, `ACTIVE`, `REMOVING`, `COMPLETED`, `CANCELLED`)."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const igual = (veio, esperado, oque) => {",
+              "  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+              "    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+              "  }",
+              "};",
+              "const body = pm.response.json();",
+              "pm.test('400: estado desconhecido', () => pm.response.to.have.status(400));",
+              "pm.test('Código', () => igual(body.code, 'invalid_request', 'code'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18. Sem token (recusado)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/campaigns",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "campaigns"
+          ],
+          "query": []
+        },
+        "description": "Sem sessão: `401`.",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401: sem token', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "tag",
+      "value": "Postman"
+    },
+    {
+      "key": "brandAId",
+      "value": ""
+    },
+    {
+      "key": "brandBId",
+      "value": ""
+    }
+  ]
+}

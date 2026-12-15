@@ -675,7 +675,7 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| `AGENCY_ADMIN`, `AGENCY_USER` | `/agency/campaigns` · Web | P1 | ⬜ | T-02.02 |
+| `AGENCY_ADMIN`, `AGENCY_USER` | `/agency/campaigns` · Web | P1 | ✅ | T-02.02 |
 
 **Origem:** US-07.01 (lista dos rascunhos e das campanhas)
 
@@ -688,6 +688,11 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 **Critérios de aceitação**
 1. A agência só vê as próprias campanhas.
 2. Os filtros e a paginação funcionam pela API.
+
+**Estado do back-end:** feito (15/12/2026): `GET /api/v1/campaigns` com filtros por estado (vários), marca, período e
+pesquisa (título ou marca) e paginação, tudo na consulta SQL; só as campanhas da conta da sessão. Fora do card: os
+indicadores do topo da tela (`GET /api/v1/agency/overview`: no-show, preenchimento, carros a rodar e km), que dependem
+das participações e do GPS.
 
 ---
 
@@ -762,7 +767,7 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 `POST /api/v1/pricing/quote`, `POST /api/v1/campaigns`, `PUT`/`GET /api/v1/campaigns/{id}` e
 `POST /api/v1/campaigns/{id}/publish` (snapshot em `campaign_contract` com SHA-256, imutável pela V22; plano congelado;
 `OPEN`). Sem aprovação da Via Media e com um valor único por campanha (padrão da ❓ P4). Falta: a divulgação ao publicar
-(PA-02), a lista de campanhas (T-02.01) e os clientes (`GET /api/v1/agency/clients`, T-02.05).
+(PA-02) e os clientes (`GET /api/v1/agency/clients`, T-02.05).
 
 ---
 
