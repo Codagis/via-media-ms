@@ -647,7 +647,7 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| `AGENCY_ADMIN`, `FLEET_MANAGER` | `/<área>/company` (aba Pessoas) · Web | P2 | ⬜ | T-00.04 |
+| `AGENCY_ADMIN`, `FLEET_MANAGER` | `/<área>/company` (aba Pessoas) · Web | P2 | ✅ | T-00.04 |
 
 **Origem:** US-02.04
 
@@ -665,6 +665,21 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 **Critérios de aceitação**
 1. Dado um convite, então a pessoa recebe o link e entra ligada à mesma empresa.
 2. Dado o último administrador, quando tentam desativá-lo, então é recusado.
+
+**Estado do back-end:** feito (14/12/2026).
+- `GET /api/v1/organizations/current/members`: as pessoas da empresa (`AGENCY_ADMIN` e `AGENCY_USER` na agência,
+  `FLEET_MANAGER` na frota) com `roles`, `status` e `lastLoginAt` (vazio enquanto a pessoa convidada não entrou). Os
+  motoristas e as contas encerradas não aparecem.
+- `POST /api/v1/organizations/current/members` (`{ "name", "email", "role" }`): a agência convida `AGENCY_ADMIN` ou
+  `AGENCY_USER`, a frota convida `FLEET_MANAGER`; outro nível dá `422` e o e-mail repetido dá `409`. A pessoa fica
+  criada na mesma empresa e o Keycloak envia-lhe o link para confirmar o e-mail e definir a senha (não usa
+  `account_invite`).
+- `POST /api/v1/organizations/current/members/{id}/deactivate`: suspende a pessoa (sem acesso, `401 account_suspended`)
+  e termina as sessões. A própria conta e o último administrador dão `422`; uma pessoa de outra empresa dá `404`.
+- Só `AGENCY_ADMIN` e `FLEET_MANAGER`, com o segundo fator quando ativo; a conta bloqueada só consulta.
+- O `AGENCY_USER` já não chega às rotas de dados da empresa, IBAN e documentos (lista de papéis em cada rota); as de
+  plano, pagamentos e marca branca ainda não existem e terão de o excluir da mesma forma.
+- Falta: reativar uma pessoa desativada, cancelar ou reenviar o convite, e o front passar a este contrato.
 
 ---
 

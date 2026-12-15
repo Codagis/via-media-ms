@@ -1,0 +1,350 @@
+{
+  "info": {
+    "name": "Via Media · Pessoas da minha empresa (T-01.06)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Lista, convite e desativação das pessoas da empresa. Só para `AGENCY_ADMIN` e `FLEET_MANAGER`.\n\n**Como testar:**\n1. Na aba *Authorization* da collection, peça o token (*Get New Access Token*) com o administrador de uma agência ou o gestor de uma frota (por exemplo, o do cadastro de empresa).\n2. Corra «Pessoas da empresa».\n3. Mude `inviteEmail` e `inviteRole` nas variáveis (`AGENCY_ADMIN` ou `AGENCY_USER` na agência, `FLEET_MANAGER` na frota) e corra «Convidar uma pessoa». A pessoa recebe do Keycloak (Mailpit em dev) o e-mail para definir a senha.\n4. «Convidar outra vez o mesmo e-mail» dá 409; «Convidar com um nível de outra empresa» dá 422.\n5. «Desativar a pessoa convidada» dá 204; repetir dá 422. «Desativar-me a mim» dá 422.\n6. Com o token de um `AGENCY_USER` ou de um motorista, as rotas dão 403."
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "via-media-swagger",
+        "type": "string"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+        "type": "string"
+      },
+      {
+        "key": "useBrowser",
+        "value": false,
+        "type": "boolean"
+      },
+      {
+        "key": "challengeAlgorithm",
+        "value": "S256",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "openid",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      },
+      {
+        "key": "tokenName",
+        "value": "Via Media",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "inviteEmail",
+      "value": "colega@exemplo.pt"
+    },
+    {
+      "key": "inviteRole",
+      "value": "AGENCY_USER"
+    },
+    {
+      "key": "memberId",
+      "value": ""
+    },
+    {
+      "key": "myId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Pessoas da empresa",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/organizations/current/members",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "organizations",
+            "current",
+            "members"
+          ]
+        },
+        "description": "As pessoas da empresa com `roles`, `status` (`ACTIVE`, `SUSPENDED`, `BLOCKED`) e `lastLoginAt` (vazio enquanto a pessoa ainda não entrou). Motoristas e contas encerradas não aparecem."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200: lista', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Quem sou eu",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "me"
+          ]
+        },
+        "description": "Guarda o id da pessoa autenticada em `myId`."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('myId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Convidar uma pessoa",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/organizations/current/members",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "organizations",
+            "current",
+            "members"
+          ]
+        },
+        "description": "Cria a pessoa na mesma empresa e envia o e-mail do Keycloak para confirmar o endereço e definir a senha. Devolve 201 com o `id` e o `Location`.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Colega de teste\",\n  \"email\": \"{{inviteEmail}}\",\n  \"role\": \"{{inviteRole}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201: convidada', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('memberId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Convidar outra vez o mesmo e-mail",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/organizations/current/members",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "organizations",
+            "current",
+            "members"
+          ]
+        },
+        "description": "Já existe uma conta com este e-mail: 409.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Colega de teste\",\n  \"email\": \"{{inviteEmail}}\",\n  \"role\": \"{{inviteRole}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409: e-mail repetido', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Convidar com um nível de outra empresa",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/organizations/current/members",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "organizations",
+            "current",
+            "members"
+          ]
+        },
+        "description": "A agência não convida gestores de frota (e a frota não convida pessoas da agência): 422.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Outra pessoa\",\n  \"email\": \"outra.pessoa@exemplo.pt\",\n  \"role\": \"PLATFORM_ADMIN\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422: nível não permitido', () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Desativar a pessoa convidada",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/organizations/current/members/{{memberId}}/deactivate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "organizations",
+            "current",
+            "members",
+            "{{memberId}}",
+            "deactivate"
+          ]
+        },
+        "description": "Suspende a pessoa e termina as sessões: 204. Repetir dá 422."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('204 ou 422', () => pm.expect([204, 422]).to.include(pm.response.code));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Desativar-me a mim",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/organizations/current/members/{{myId}}/deactivate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "organizations",
+            "current",
+            "members",
+            "{{myId}}",
+            "deactivate"
+          ]
+        },
+        "description": "Ninguém desativa a si próprio: 422."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422: a própria conta', () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
