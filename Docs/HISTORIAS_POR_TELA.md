@@ -758,6 +758,12 @@ US-21.02 (conta bloqueada só consulta), US-22.01 (aceitar uma nova versão dos 
 
 **❓ P4** A Via Media aprova a campanha antes? O valor é único por campanha? *Padrão:* sem aprovação; valor único.
 
+**Estado do back-end:** parte feita (15/12/2026): (a) rascunho com a sugestão de preço e (b) publicação.
+`POST /api/v1/pricing/quote`, `POST /api/v1/campaigns`, `PUT`/`GET /api/v1/campaigns/{id}` e
+`POST /api/v1/campaigns/{id}/publish` (snapshot em `campaign_contract` com SHA-256, imutável pela V22; plano congelado;
+`OPEN`). Sem aprovação da Via Media e com um valor único por campanha (padrão da ❓ P4). Falta: a divulgação ao publicar
+(PA-02), a lista de campanhas (T-02.01) e os clientes (`GET /api/v1/agency/clients`, T-02.05).
+
 ---
 
 ### T-02.03 · Painel da campanha

@@ -429,6 +429,32 @@ Collection: `Docs/postman/via-media-problemas-pagamentos.postman_collection.json
 
 Collection: `Docs/postman/via-media-dados-da-empresa.postman_collection.json` (SQL: `documentos-da-empresa-dev.sql`).
 
+### Formulário da campanha (T-02.02)
+
+Todos os pedidos são de `AGENCY_ADMIN` ou `AGENCY_USER`; a conta vem da sessão e a campanha de outra conta dá `404`.
+
+- `POST /api/v1/pricing/quote`: sugestão de preço com as regras em vigor (`pricing_rule_set`): base da categoria ×
+  fator da cidade × fator dos locais × fator do tamanho × meses × (1 − desconto), arredondado a múltiplos de 5 €. Com
+  várias categorias vale a mais cara; com vários distritos, o maior fator. Meses = dias / 30 arredondado (mínimo 1).
+  A gestão da Via Media é o preço do plano da conta × carros × meses (sem plano, a percentagem das regras).
+- `POST /api/v1/campaigns`: cria o rascunho (`DRAFT`, `201` com `Location`). As vagas são a soma das zonas; o
+  `amountPerVehicle` é o valor por mês × meses; quem paga (`paymentBy`) vem do pacote da conta; o orçamento fica em
+  `quote`. Os padrões da empresa (remoção pelo instalador, condições, prazo de reclamação e política de danos) valem
+  quando o pedido não os traz.
+- `PUT /api/v1/campaigns/{id}`: edita o rascunho com a `version` atual (antiga: `409`). Publicada: `422`.
+- `GET /api/v1/campaigns/{id}`: a campanha, com o orçamento e, depois de publicada, o plano e o `snapshot`.
+- `POST /api/v1/campaigns/{id}/publish`: só conta validada e com plano. Congela o plano (`planName`,
+  `planFeePerVehicle`, `noShowChecks`), grava os termos em `campaign_contract` (versão 1) com o SHA-256 do JSON
+  canónico (chaves por ordem alfabética, sem espaços) e abre as inscrições (`OPEN`). A V22 impede qualquer `UPDATE`
+  em `campaign_contract`.
+- Regras (422 com `fields`, todas de uma vez): marca entre os clientes da agência (a marca direta é a própria conta),
+  início não no passado, fim depois do início, instalação até ao início, remoção no fim ou depois, sem a função
+  «Categorias» só Standard, interior com os itens, zonas da lista de distritos e concelhos, sem zonas repetidas e
+  concelhos excluídos só num distrito inteiro.
+- Falta: a divulgação às contas elegíveis ao publicar (PA-02) e a lista das campanhas (T-02.01).
+
+Collection: `Docs/postman/via-media-formulario-da-campanha.postman_collection.json` (SQL: `formulario-da-campanha-dev.sql`).
+
 ### Limpeza RGPD (PA-12)
 
 `DataRetentionJob` corre todos os dias às 03:30 (hora de Lisboa) e apaga, em lotes:

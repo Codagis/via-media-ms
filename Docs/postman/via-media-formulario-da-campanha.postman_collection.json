@@ -1,0 +1,370 @@
+{
+	"info": {
+		"name": "Via Media · Formulário da campanha (T-02.02)",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"description": "Sugestão de preço, rascunho da campanha, edição e publicação.\n\n**Como testar:**\n1. Corra `Docs/postman/formulario-da-campanha-dev.sql` (com o e-mail da pessoa da agência): valida a agência, dá-lhe o plano Profissional e cria a marca cliente. Copie o `id` da marca para a variável `advertiserOrgId`.\n2. Ponha em `startsOn`, `endsOn` e `installationOn` datas futuras (instalação até ao início; 90 dias dão 3 meses).\n3. Na aba *Authorization* da collection, peça o token (*Get New Access Token*) com a pessoa da agência (`AGENCY_ADMIN` ou `AGENCY_USER`).\n4. Corra os pedidos pela ordem. O pedido 2 guarda o `campaignId` e a `campaignVersion`."
+	},
+	"auth": {
+		"type": "oauth2",
+		"oauth2": [
+			{
+				"key": "grant_type",
+				"value": "authorization_code_with_pkce",
+				"type": "string"
+			},
+			{
+				"key": "authUrl",
+				"value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+				"type": "string"
+			},
+			{
+				"key": "accessTokenUrl",
+				"value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+				"type": "string"
+			},
+			{
+				"key": "clientId",
+				"value": "via-media-swagger",
+				"type": "string"
+			},
+			{
+				"key": "redirect_uri",
+				"value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+				"type": "string"
+			},
+			{
+				"key": "useBrowser",
+				"value": false,
+				"type": "boolean"
+			},
+			{
+				"key": "challengeAlgorithm",
+				"value": "S256",
+				"type": "string"
+			},
+			{
+				"key": "scope",
+				"value": "openid",
+				"type": "string"
+			},
+			{
+				"key": "client_authentication",
+				"value": "body",
+				"type": "string"
+			},
+			{
+				"key": "addTokenTo",
+				"value": "header",
+				"type": "string"
+			},
+			{
+				"key": "tokenName",
+				"value": "Via Media",
+				"type": "string"
+			}
+		]
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8080"
+		},
+		{
+			"key": "keycloakUrl",
+			"value": "http://localhost:8180"
+		},
+		{
+			"key": "advertiserOrgId",
+			"value": ""
+		},
+		{
+			"key": "startsOn",
+			"value": "2027-02-01"
+		},
+		{
+			"key": "endsOn",
+			"value": "2027-05-01"
+		},
+		{
+			"key": "installationOn",
+			"value": "2027-01-30"
+		},
+		{
+			"key": "campaignId",
+			"value": ""
+		},
+		{
+			"key": "campaignVersion",
+			"value": "0"
+		}
+	],
+	"item": [
+		{
+			"name": "1. Sugestão de preço",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"categories\": [\n    \"STANDARD\"\n  ],\n  \"districts\": [\n    \"Lisboa\"\n  ],\n  \"startsOn\": \"{{startsOn}}\",\n  \"endsOn\": \"{{endsOn}}\",\n  \"applicationTypes\": [\n    \"FRONT_DOORS\",\n    \"REAR_DOORS\"\n  ],\n  \"vinylSize\": \"MEDIUM\",\n  \"vehiclesRequired\": 30\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/pricing/quote",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"pricing",
+						"quote"
+					]
+				},
+				"description": "Standard, Lisboa, portas dianteiras e traseiras, tamanho M e 3 meses: 110 × 1,15 × 1 × 1 × 3 × 0,95 → 360 € por carro (120 €/mês). A gestão da Via Media é o preço do plano × carros × meses."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('200: sugestão', () => pm.response.to.have.status(200));"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "2. Criar o rascunho",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"advertiserOrgId\": \"{{advertiserOrgId}}\",\n  \"title\": \"Campanha de verão\",\n  \"monthlyAmount\": 100,\n  \"paymentPlan\": {\n    \"kind\": \"MONTHLY\",\n    \"day\": 10\n  },\n  \"startsOn\": \"{{startsOn}}\",\n  \"endsOn\": \"{{endsOn}}\",\n  \"zones\": [\n    {\n      \"scope\": \"DISTRICT\",\n      \"district\": \"Lisboa\",\n      \"vehicles\": 10,\n      \"excluded\": [\n        \"Sintra\"\n      ]\n    },\n    {\n      \"scope\": \"MUNICIPALITY\",\n      \"district\": \"Porto\",\n      \"municipality\": \"Porto\",\n      \"vehicles\": 15\n    },\n    {\n      \"scope\": \"NATIONAL\",\n      \"vehicles\": 5\n    }\n  ],\n  \"categories\": [\n    \"STANDARD\"\n  ],\n  \"audience\": \"ALL\",\n  \"applicationTypes\": [\n    \"FRONT_DOORS\",\n    \"REAR_DOORS\"\n  ],\n  \"vinylSize\": \"MEDIUM\",\n  \"minDailyKm\": 30,\n  \"installation\": {\n    \"date\": \"{{installationOn}}\",\n    \"time\": \"10:00\",\n    \"location\": \"Oficina Central, Lisboa\"\n  },\n  \"installRules\": [\n    \"Carro lavado\"\n  ],\n  \"conditions\": \"Manter o vinil limpo.\"\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns"
+					]
+				},
+				"description": "Cria a campanha em `DRAFT`. As vagas (`vehiclesRequired`) são a soma das zonas (30). Guarda o orçamento em `quote`."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('201: rascunho', () => pm.response.to.have.status(201));",
+							"pm.collectionVariables.set('campaignId', pm.response.json().id);",
+							"pm.collectionVariables.set('campaignVersion', pm.response.json().version);"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "3. Ver a campanha",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{campaignId}}"
+					]
+				},
+				"description": "Só a agência dona a vê; outra conta recebe 404."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('200: campanha', () => pm.response.to.have.status(200));",
+							"pm.collectionVariables.set('campaignVersion', pm.response.json().version);"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "4. Instalação depois do início (recusado)",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"advertiserOrgId\": \"{{advertiserOrgId}}\",\n  \"title\": \"Campanha de verão\",\n  \"monthlyAmount\": 100,\n  \"paymentPlan\": {\n    \"kind\": \"MONTHLY\",\n    \"day\": 10\n  },\n  \"startsOn\": \"{{startsOn}}\",\n  \"endsOn\": \"{{endsOn}}\",\n  \"zones\": [\n    {\n      \"scope\": \"DISTRICT\",\n      \"district\": \"Lisboa\",\n      \"vehicles\": 10,\n      \"excluded\": [\n        \"Sintra\"\n      ]\n    },\n    {\n      \"scope\": \"MUNICIPALITY\",\n      \"district\": \"Porto\",\n      \"municipality\": \"Porto\",\n      \"vehicles\": 15\n    },\n    {\n      \"scope\": \"NATIONAL\",\n      \"vehicles\": 5\n    }\n  ],\n  \"categories\": [\n    \"STANDARD\"\n  ],\n  \"audience\": \"ALL\",\n  \"applicationTypes\": [\n    \"FRONT_DOORS\",\n    \"REAR_DOORS\"\n  ],\n  \"vinylSize\": \"MEDIUM\",\n  \"minDailyKm\": 30,\n  \"installation\": {\n    \"date\": \"{{endsOn}}\",\n    \"time\": \"10:00\",\n    \"location\": \"Oficina\"\n  },\n  \"installRules\": [\n    \"Carro lavado\"\n  ],\n  \"conditions\": \"Manter o vinil limpo.\",\n  \"version\": \"{{campaignVersion}}\"\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{campaignId}}"
+					]
+				},
+				"description": "A instalação tem de ser até ao início: 422 com `fields.installation`."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('422: instalação', () => pm.response.to.have.status(422));"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "5. Editar o rascunho",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"advertiserOrgId\": \"{{advertiserOrgId}}\",\n  \"title\": \"Campanha de verão (revista)\",\n  \"monthlyAmount\": 100,\n  \"paymentPlan\": {\n    \"kind\": \"MONTHLY\",\n    \"day\": 10\n  },\n  \"startsOn\": \"{{startsOn}}\",\n  \"endsOn\": \"{{endsOn}}\",\n  \"zones\": [\n    {\n      \"scope\": \"DISTRICT\",\n      \"district\": \"Lisboa\",\n      \"vehicles\": 10,\n      \"excluded\": [\n        \"Sintra\"\n      ]\n    },\n    {\n      \"scope\": \"MUNICIPALITY\",\n      \"district\": \"Porto\",\n      \"municipality\": \"Porto\",\n      \"vehicles\": 15\n    },\n    {\n      \"scope\": \"NATIONAL\",\n      \"vehicles\": 5\n    }\n  ],\n  \"categories\": [\n    \"STANDARD\"\n  ],\n  \"audience\": \"ALL\",\n  \"applicationTypes\": [\n    \"FRONT_DOORS\",\n    \"REAR_DOORS\"\n  ],\n  \"vinylSize\": \"MEDIUM\",\n  \"minDailyKm\": 30,\n  \"installation\": {\n    \"date\": \"{{installationOn}}\",\n    \"time\": \"10:00\",\n    \"location\": \"Oficina Central, Lisboa\"\n  },\n  \"installRules\": [\n    \"Carro lavado\"\n  ],\n  \"conditions\": \"Manter o vinil limpo.\",\n  \"version\": \"{{campaignVersion}}\"\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{campaignId}}"
+					]
+				},
+				"description": "Edita o rascunho. Precisa da `version` atual: uma versão antiga dá 409."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('200: editado', () => pm.response.to.have.status(200));",
+							"pm.collectionVariables.set('campaignVersion', pm.response.json().version);"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "6. Publicar",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}/publish",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{campaignId}}",
+						"publish"
+					]
+				},
+				"description": "Congela o plano (`planName`, `planFeePerVehicle`, `noShowChecks`) e os termos (`snapshot` com `sha256`) e abre as inscrições (`OPEN`). Conta por validar ou sem plano: 422."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('200: publicada', () => pm.response.to.have.status(200));",
+							"pm.test('OPEN com snapshot', () => { pm.expect(pm.response.json().status).to.eql('OPEN'); pm.expect(pm.response.json().snapshot.sha256).to.have.length(64); });"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "7. Editar depois de publicada (recusado)",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"advertiserOrgId\": \"{{advertiserOrgId}}\",\n  \"title\": \"Campanha de verão\",\n  \"monthlyAmount\": 100,\n  \"paymentPlan\": {\n    \"kind\": \"MONTHLY\",\n    \"day\": 10\n  },\n  \"startsOn\": \"{{startsOn}}\",\n  \"endsOn\": \"{{endsOn}}\",\n  \"zones\": [\n    {\n      \"scope\": \"DISTRICT\",\n      \"district\": \"Lisboa\",\n      \"vehicles\": 10,\n      \"excluded\": [\n        \"Sintra\"\n      ]\n    },\n    {\n      \"scope\": \"MUNICIPALITY\",\n      \"district\": \"Porto\",\n      \"municipality\": \"Porto\",\n      \"vehicles\": 15\n    },\n    {\n      \"scope\": \"NATIONAL\",\n      \"vehicles\": 5\n    }\n  ],\n  \"categories\": [\n    \"STANDARD\"\n  ],\n  \"audience\": \"ALL\",\n  \"applicationTypes\": [\n    \"FRONT_DOORS\",\n    \"REAR_DOORS\"\n  ],\n  \"vinylSize\": \"MEDIUM\",\n  \"minDailyKm\": 30,\n  \"installation\": {\n    \"date\": \"{{installationOn}}\",\n    \"time\": \"10:00\",\n    \"location\": \"Oficina Central, Lisboa\"\n  },\n  \"installRules\": [\n    \"Carro lavado\"\n  ],\n  \"conditions\": \"Manter o vinil limpo.\",\n  \"version\": \"{{campaignVersion}}\"\n}"
+				},
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{campaignId}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{campaignId}}"
+					]
+				},
+				"description": "Depois de publicada a campanha não muda: 422."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('4xx: congelada', () => pm.expect(pm.response.code).to.be.oneOf([409, 422]));"
+						]
+					}
+				}
+			]
+		}
+	]
+}

@@ -172,6 +172,28 @@ public class Campaign extends AuditableEntity {
 		this.installation = DomainGuard.notNull(installation, "A instalação");
 	}
 
+	public void revise(AdvertiserIdentity advertiser, String title, DateRange period, int vehiclesRequired, ParticipantPayment payment,
+			VinylApplication vinyl, ScheduledPlace installation) {
+		requireDraft();
+		this.advertiser = DomainGuard.notNull(advertiser, "O anunciante");
+		this.title = DomainGuard.maxLength(title, 200, "O título");
+		this.period = DomainGuard.notNull(period, "O período");
+		this.vehiclesRequired = DomainGuard.positive(vehiclesRequired, "O número de veículos");
+		this.payment = DomainGuard.notNull(payment, "O pagamento aos participantes");
+		this.vinyl = DomainGuard.notNull(vinyl, "A aplicação do vinil");
+		this.installation = DomainGuard.notNull(installation, "A instalação");
+	}
+
+	public void price(String quote) {
+		requireDraft();
+		this.quote = DomainGuard.notBlank(quote, "O orçamento");
+	}
+
+	public void clearZones() {
+		requireDraft();
+		zones.clear();
+	}
+
 	public void describe(String conditions, FileReference logo, HexColor brandColor) {
 		requireDraft();
 		this.conditions = conditions;
