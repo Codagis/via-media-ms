@@ -1,6 +1,7 @@
 package com.br.backend.viamedia.identity.repository;
 
 import com.br.backend.viamedia.identity.dto.AuthenticatedUserDto;
+import com.br.backend.viamedia.identity.dto.CompanyMemberDto;
 import com.br.backend.viamedia.identity.dto.ExportedCampaignDto;
 import com.br.backend.viamedia.identity.dto.ExportedConsentDto;
 import com.br.backend.viamedia.identity.dto.ExportedPaymentDto;
@@ -25,6 +26,7 @@ import org.springframework.stereotype.Repository;
 import java.sql.Types;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -402,6 +404,67 @@ public class UserRepositoryImpl implements UserCustomRepository {
 				FROM "user" usr
 				WHERE usr.organization_id = :organizationId
 				    AND usr.status <> :contaEncerrada
+				""";
+
+		return Optional.ofNullable(namedParameterJdbcTemplate.queryForObject(sql, params, Long.class)).orElse(0L);
+	}
+
+	@Override
+	public List<CompanyMemberDto> findCompanyMembers(UUID organizationId, Set<UserRole> roles) {
+
+		String separadorCodigosNivelAcesso = ",";
+		String semNiveisAcesso = "";
+		String contaEncerrada = UserStatus.CLOSED.name();
+		List<String> niveisAcessoDaEmpresa = roles.stream().map(Enum::name).sorted().toList();
+
+		MapSqlParameterSource params = new MapSqlParameterSource()
+				.addValue("organizationId", organizationId)
+				.addValue("separadorCodigosNivelAcesso", separadorCodigosNivelAcesso)
+				.addValue("semNiveisAcesso", semNiveisAcesso)
+				.addValue("contaEncerrada", contaEncerrada)
+				.addValue("niveisAcessoDaEmpresa", niveisAcessoDaEmpresa);
+
+		String sql = """
+				SELECT
+				    usr.id id,
+				    usr.name name,
+				    usr.email email,
+				    COALESCE((
+				        SELECT STRING_AGG(rol.role, :separadorCodigosNivelAcesso ORDER BY rol.role)
+				        FROM user_role rol
+				        WHERE rol.user_id = usr.id
+				    ), :semNiveisAcesso) roles,
+				    usr.status status,
+				    usr.last_login_at lastLoginAt,
+				    usr.created_at createdAt
+				FROM "user" usr
+				WHERE usr.organization_id = :organizationId
+				    AND usr.status <> :contaEncerrada
+				    AND EXISTS (SELECT 1 FROM user_role flt WHERE flt.user_id = usr.id AND flt.role IN (:niveisAcessoDaEmpresa))
+				ORDER BY usr.name, usr.id
+				""";
+
+		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(CompanyMemberDto.class));
+	}
+
+	@Override
+	public long countActiveWithRole(UUID organizationId, UserRole role) {
+
+		String contaAtiva = UserStatus.ACTIVE.name();
+		String codigoNivelAcesso = role.name();
+
+		MapSqlParameterSource params = new MapSqlParameterSource()
+				.addValue("organizationId", organizationId)
+				.addValue("contaAtiva", contaAtiva)
+				.addValue("codigoNivelAcesso", codigoNivelAcesso);
+
+		String sql = """
+				SELECT COUNT(*)
+				FROM "user" usr
+				INNER JOIN user_role rol ON rol.user_id = usr.id
+				WHERE usr.organization_id = :organizationId
+				    AND usr.status = :contaAtiva
+				    AND rol.role = :codigoNivelAcesso
 				""";
 
 		return Optional.ofNullable(namedParameterJdbcTemplate.queryForObject(sql, params, Long.class)).orElse(0L);
