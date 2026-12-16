@@ -5,11 +5,13 @@ import com.br.backend.viamedia.campaign.dto.CampaignVehicleRowDto;
 import com.br.backend.viamedia.campaign.dto.DamageRowDto;
 import com.br.backend.viamedia.campaign.dto.IncidentRowDto;
 import com.br.backend.viamedia.campaign.dto.KmByDayRowDto;
+import com.br.backend.viamedia.campaign.dto.KmByMunicipalityRowDto;
 import com.br.backend.viamedia.campaign.dto.KmByPlateRowDto;
 import com.br.backend.viamedia.campaign.dto.ParticipantRecipientRowDto;
 import com.br.backend.viamedia.campaign.dto.ParticipationRowDto;
 import com.br.backend.viamedia.campaign.dto.PhotoRowDto;
 import com.br.backend.viamedia.campaign.dto.ReceiptRowDto;
+import com.br.backend.viamedia.campaign.dto.ReportVehicleRowDto;
 import com.br.backend.viamedia.campaign.dto.VehiclePositionRowDto;
 import com.br.backend.viamedia.campaign.dto.ZoneSlotsRowDto;
 import com.br.backend.viamedia.campaign.enums.CampaignVehicleStatus;
@@ -21,7 +23,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Consultas de leitura do painel da campanha (T-02.03). Nenhuma devolve o nome nem o contacto dos motoristas.
+ * Consultas de leitura do painel da campanha (T-02.03) e do relatório final (T-02.04). Nenhuma devolve o nome nem o contacto dos motoristas.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -56,5 +58,13 @@ public interface CampaignVehicleCustomRepository {
 	List<VehiclePositionRowDto> findDelayedPositions(UUID campaignId, Instant recordedUntil);
 
 	List<ParticipantRecipientRowDto> findParticipantRecipients(UUID campaignId, UUID organizationId);
+
+	List<ReportVehicleRowDto> findReportVehicles(UUID campaignId);
+
+	List<PhotoRowDto> findInstallationPhotos(UUID campaignId);
+
+	List<KmByMunicipalityRowDto> findKmByMunicipality(UUID campaignId);
+
+	List<String> findPlatesInStatus(UUID campaignId, CampaignVehicleStatus status);
 
 }

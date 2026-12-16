@@ -1,0 +1,262 @@
+{
+	"auth": {
+		"type": "oauth2",
+		"oauth2": [
+			{
+				"key": "grant_type",
+				"value": "authorization_code_with_pkce",
+				"type": "string"
+			},
+			{
+				"key": "authUrl",
+				"value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+				"type": "string"
+			},
+			{
+				"key": "accessTokenUrl",
+				"value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+				"type": "string"
+			},
+			{
+				"key": "clientId",
+				"value": "via-media-swagger",
+				"type": "string"
+			},
+			{
+				"key": "redirect_uri",
+				"value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+				"type": "string"
+			},
+			{
+				"key": "useBrowser",
+				"value": false,
+				"type": "boolean"
+			},
+			{
+				"key": "challengeAlgorithm",
+				"value": "S256",
+				"type": "string"
+			},
+			{
+				"key": "scope",
+				"value": "openid",
+				"type": "string"
+			},
+			{
+				"key": "client_authentication",
+				"value": "body",
+				"type": "string"
+			},
+			{
+				"key": "addTokenTo",
+				"value": "header",
+				"type": "string"
+			},
+			{
+				"key": "tokenName",
+				"value": "Via Media",
+				"type": "string"
+			}
+		]
+	},
+	"info": {
+		"name": "Via Media · Relatório final (T-02.04)",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"description": "Relatório final da campanha para a agência e para a marca (`GET /campaigns/{id}/report`).\n\n**Como testar:**\n1. Corra `Docs/postman/relatorio-final-dev.sql` no Postgres de desenvolvimento, com o e-mail da pessoa da agência (descomente o passo 0 para ver os km e os concelhos). Cria «[Postman] Relatório concluída» (COMPLETED, PM-11/PM-12 concluídos, PM-13 no-show, incidente no PM-12) e «[Postman] Relatório em remoção» (REMOVING, PM-14 ainda REMOVED). Pode correr-se de novo.\n2. Na aba *Authorization* da collection, peça o token (*Get New Access Token*) com essa pessoa (`AGENCY_ADMIN` ou `AGENCY_USER`).\n3. Corra a collection inteira pela ordem (*Run collection*). Nenhum pedido altera dados.\n\n**Versão da marca:** descomente o passo 5 do SQL com o e-mail de um `ADVERTISER_USER`, peça o token com essa pessoa e corra os pedidos 2 a 4 com o id guardado (o pedido 1 é só da agência): o `campaign.monthlyAmount` deixa de vir.\n\n**Fora da collection:** `403` com outro papel (frota, motorista, instalador) e `404` com outra agência ou outra marca."
+	},
+	"item": [
+		{
+			"name": "1. Campanhas do relatório",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns?q=Relatório&size=20",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns"
+					],
+					"query": [
+						{
+							"key": "q",
+							"value": "Relatório"
+						},
+						{
+							"key": "size",
+							"value": "20"
+						}
+					]
+				},
+				"description": "As duas campanhas `[Postman] Relatório`; guarda os ids."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"const body = pm.response.json();",
+							"pm.test('200: lista', () => pm.response.to.have.status(200));",
+							"const concluida = body.content.find(linha => linha.title === '[Postman] Relatório concluída');",
+							"const remocao = body.content.find(linha => linha.title === '[Postman] Relatório em remoção');",
+							"pm.test('As duas campanhas existem (correu o SQL?)', () => { if (!concluida || !remocao) throw new Error('falta correr relatorio-final-dev.sql'); });",
+							"pm.collectionVariables.set('completedId', concluida.id);",
+							"pm.collectionVariables.set('removingId', remocao.id);"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "2. Relatório da campanha concluída",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{completedId}}/report",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{completedId}}",
+						"report"
+					]
+				},
+				"description": "Relatório final: carros contratados, instalados e concluídos, matrículas, fotos da instalação, km totais e por matrícula, concelhos, dias, no-shows e incidentes. Sem frotas nem motoristas."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"const body = pm.response.json();",
+							"pm.test('200: relatório', () => pm.response.to.have.status(200));",
+							"pm.test('Carros: 3 contratados, 2 instalados, 2 concluídos, 1 no-show', () => igual(body.slots, { contracted: 3, installed: 2, completed: 2, noShows: 1 }, 'slots'));",
+							"pm.test('Matrículas instaladas', () => igual(body.vehicles.map(v => v.plate), ['PM-11-AA', 'PM-12-AA'], 'vehicles'));",
+							"pm.test('No-shows', () => igual(body.noShows, ['PM-13-AA'], 'noShows'));",
+							"pm.test('Um incidente', () => igual(body.incidents.length, 1, 'incidents'));",
+							"pm.test('60 dias de campanha', () => igual(body.campaignDays, 60, 'campaignDays'));",
+							"pm.test('Km: com a função Quilómetros 2230.5 e 3 concelhos; sem ela 0 e nenhum', () => {",
+							"  if (body.kmTracking) { igual(body.kmTotal, 2230.5, 'kmTotal'); igual(body.municipalities.length, 3, 'municipalities'); }",
+							"  if (!body.kmTracking) { igual(body.kmTotal, 0, 'kmTotal'); igual(body.municipalities.length, 0, 'municipalities'); }",
+							"});",
+							"pm.test('Nunca frota nem motorista', () => { const texto = pm.response.text(); ['Frota Postman', 'Independente Postman', 'driver', 'byFleet'].forEach(p => { if (texto.includes(p)) throw new Error('apareceu ' + p); }); });"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "3. Relatório com um carro por concluir (422)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/{{removingId}}/report",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"{{removingId}}",
+						"report"
+					]
+				},
+				"description": "Campanha em remoção com o PM-14 ainda `REMOVED`: o relatório não está disponível."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"const body = pm.response.json();",
+							"pm.test('422: relatório indisponível', () => pm.response.to.have.status(422));",
+							"pm.test('Código e mensagem', () => { igual(body.code, 'domain_rule_violation', 'code'); igual(body.detail, 'O relatório final só fica disponível quando todos os carros da campanha estiverem concluídos.', 'detail'); });"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "4. Campanha inexistente (404)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/campaigns/00000000-0000-7000-8000-000000000000/report",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"campaigns",
+						"00000000-0000-7000-8000-000000000000",
+						"report"
+					]
+				},
+				"description": "Campanha que não existe ou de outra conta."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"const igual = (veio, esperado, oque) => {",
+							"  if (JSON.stringify(veio) !== JSON.stringify(esperado)) {",
+							"    throw new Error(oque + ': esperado ' + JSON.stringify(esperado) + ', veio ' + JSON.stringify(veio));",
+							"  }",
+							"};",
+							"pm.test('404', () => pm.response.to.have.status(404));"
+						]
+					}
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8080"
+		},
+		{
+			"key": "keycloakUrl",
+			"value": "http://localhost:8180"
+		},
+		{
+			"key": "completedId",
+			"value": ""
+		},
+		{
+			"key": "removingId",
+			"value": ""
+		}
+	]
+}

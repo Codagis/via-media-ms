@@ -5,11 +5,13 @@ import com.br.backend.viamedia.campaign.dto.CampaignVehicleRowDto;
 import com.br.backend.viamedia.campaign.dto.DamageRowDto;
 import com.br.backend.viamedia.campaign.dto.IncidentRowDto;
 import com.br.backend.viamedia.campaign.dto.KmByDayRowDto;
+import com.br.backend.viamedia.campaign.dto.KmByMunicipalityRowDto;
 import com.br.backend.viamedia.campaign.dto.KmByPlateRowDto;
 import com.br.backend.viamedia.campaign.dto.ParticipantRecipientRowDto;
 import com.br.backend.viamedia.campaign.dto.ParticipationRowDto;
 import com.br.backend.viamedia.campaign.dto.PhotoRowDto;
 import com.br.backend.viamedia.campaign.dto.ReceiptRowDto;
+import com.br.backend.viamedia.campaign.dto.ReportVehicleRowDto;
 import com.br.backend.viamedia.campaign.dto.VehiclePositionRowDto;
 import com.br.backend.viamedia.campaign.dto.ZoneSlotsRowDto;
 import com.br.backend.viamedia.campaign.enums.CampaignVehicleStatus;
@@ -435,6 +437,107 @@ public class CampaignVehicleRepositoryImpl implements CampaignVehicleCustomRepos
 				""";
 
 		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(ParticipantRecipientRowDto.class));
+	}
+
+	@Override
+	public List<ReportVehicleRowDto> findReportVehicles(UUID campaignId) {
+
+		String zonaNacional = "Nacional";
+
+		MapSqlParameterSource params = new MapSqlParameterSource()
+				.addValue("campanhaId", campaignId)
+				.addValue("zonaNacional", zonaNacional);
+
+		String sql = """
+				SELECT
+				    cvh.id campaignVehicleId,
+				    cvh.plate plate,
+				    cvh.category category,
+				    %s zone,
+				    cvh.status status,
+				    cvh.installed_at installedAt,
+				    cvh.removed_at removedAt,
+				    cvh.km_total km
+				FROM campaign_vehicle cvh
+				INNER JOIN campaign_zone czn ON czn.id = cvh.zone_id
+				WHERE cvh.campaign_id = :campanhaId
+				  AND cvh.installed_at IS NOT NULL
+				ORDER BY cvh.plate, cvh.id
+				""".formatted(ZONE_LABEL);
+
+		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(ReportVehicleRowDto.class));
+	}
+
+	@Override
+	public List<PhotoRowDto> findInstallationPhotos(UUID campaignId) {
+
+		String tipoFotoDeInstalacao = PhotoKind.POST_INSTALL.name();
+
+		MapSqlParameterSource params = new MapSqlParameterSource()
+				.addValue("campanhaId", campaignId)
+				.addValue("tipoFotoDeInstalacao", tipoFotoDeInstalacao);
+
+		String sql = """
+				SELECT
+				    pho.id id,
+				    pho.campaign_vehicle_id campaignVehicleId,
+				    pho.kind kind,
+				    pho.angle angle,
+				    pho.file_id fileId,
+				    pho.sha256 sha256,
+				    pho.captured_at capturedAt,
+				    pho.created_at receivedAt,
+				    pho.flagged flagged
+				FROM photo pho
+				INNER JOIN campaign_vehicle cvh ON cvh.id = pho.campaign_vehicle_id
+				WHERE cvh.campaign_id = :campanhaId
+				  AND cvh.installed_at IS NOT NULL
+				  AND pho.kind = :tipoFotoDeInstalacao
+				ORDER BY pho.captured_at, pho.id
+				""";
+
+		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(PhotoRowDto.class));
+	}
+
+	@Override
+	public List<KmByMunicipalityRowDto> findKmByMunicipality(UUID campaignId) {
+
+		MapSqlParameterSource params = new MapSqlParameterSource()
+				.addValue("campanhaId", campaignId);
+
+		String sql = """
+				SELECT
+				    kmm.municipality municipality,
+				    SUM(kmm.km) km,
+				    COUNT(DISTINCT kmm.campaign_vehicle_id) vehicles
+				FROM campaign_vehicle_km_municipality kmm
+				INNER JOIN campaign_vehicle cvh ON cvh.id = kmm.campaign_vehicle_id
+				WHERE cvh.campaign_id = :campanhaId
+				GROUP BY kmm.municipality
+				ORDER BY SUM(kmm.km) DESC, kmm.municipality
+				""";
+
+		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(KmByMunicipalityRowDto.class));
+	}
+
+	@Override
+	public List<String> findPlatesInStatus(UUID campaignId, CampaignVehicleStatus status) {
+
+		String estadoProcurado = status.name();
+
+		MapSqlParameterSource params = new MapSqlParameterSource()
+				.addValue("campanhaId", campaignId)
+				.addValue("estadoProcurado", estadoProcurado);
+
+		String sql = """
+				SELECT cvh.plate
+				FROM campaign_vehicle cvh
+				WHERE cvh.campaign_id = :campanhaId
+				  AND cvh.status = :estadoProcurado
+				ORDER BY cvh.plate
+				""";
+
+		return namedParameterJdbcTemplate.queryForList(sql, params, String.class);
 	}
 
 	private static MapSqlParameterSource rowParams(UUID campaignId) {

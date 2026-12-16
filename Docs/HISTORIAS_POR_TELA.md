@@ -823,7 +823,7 @@ fotos chegam com T-04.02, T-07.x e o GPS; cópias das fotos sem metadados ficam 
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| Agência, marca | `/agency/campaigns/:id/report`, `/brand/campaigns/:id/report` · Web | P2 | ⬜ | T-02.03, PA-04 |
+| Agência, marca | `/agency/campaigns/:id/report`, `/brand/campaigns/:id/report` · Web | P2 | ✅ | T-02.03, PA-04 |
 
 **Origem:** US-12.04
 
@@ -841,6 +841,18 @@ fotos chegam com T-04.02, T-07.x e o GPS; cópias das fotos sem metadados ficam 
 **Critérios de aceitação**
 1. Dado um carro ainda não concluído, então o relatório não está disponível.
 2. Dado a versão da marca, então nenhum dado de frota, motorista ou valor aparece, nem na API.
+
+**Estado do back-end:** feito (15/12/2026): `GET /api/v1/campaigns/{id}/report` para `AGENCY_ADMIN`/`AGENCY_USER` da
+agência dona e `ADVERTISER_USER` da marca da campanha (outra conta: `404`). Só responde com pelo menos um carro instalado
+e todos os carros num estado final (`COMPLETED`, `RELEASED`, `NO_SHOW`, `REJECTED_DAMAGE`); senão `422`. Traz carros
+contratados, instalados, concluídos e no-shows, as matrículas com as fotos de fim de instalação (link temporário) e as
+datas, km totais e por matrícula, concelhos percorridos (agregados de `campaign_vehicle_km_municipality`), dias de
+campanha, incidentes (sem descrição) e a marca branca da agência (logótipo e cores). A versão da marca não traz o valor
+mensal (`campaign.monthlyAmount` nem aparece); nenhuma versão traz frotas nem motoristas. Sem a função Quilómetros no
+plano da agência: km a zero, sem concelhos e aviso em `kmTrackingNotice`. Sem migration. O PDF é gerado pelo front
+(impressão do navegador). Falta, de outros cards: dados reais de carros, fotos e km chegam com T-04.02, T-07.x e o GPS
+(PA-04); a configuração da marca branca é do T-02.12; a vista da marca (US-13.01) ainda não confirma se a marca foi
+validada pela Via Media.
 
 ---
 
