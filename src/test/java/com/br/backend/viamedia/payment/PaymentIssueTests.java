@@ -6,6 +6,11 @@ import com.br.backend.viamedia.identity.entity.User;
 import com.br.backend.viamedia.identity.enums.UserRole;
 import com.br.backend.viamedia.organization.entity.Organization;
 import com.br.backend.viamedia.organization.enums.OrganizationType;
+import com.br.backend.viamedia.storage.enums.FileFormat;
+import com.br.backend.viamedia.storage.enums.FileVisibility;
+import com.br.backend.viamedia.storage.s3.ObjectStorageClient;
+import com.br.backend.viamedia.storage.s3.PresignedRequest;
+import com.br.backend.viamedia.storage.service.FileStorageService;
 import com.br.backend.viamedia.support.CampaignTestData;
 import com.br.backend.viamedia.support.SecurityTestSupport;
 import org.junit.jupiter.api.Test;
@@ -15,16 +20,24 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.nio.charset.StandardCharsets;
 import java.sql.Date;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -36,7 +49,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * ({@code ANSWERED}); o pedido de ajuda deixa o problema {@code ESCALATED} e visível ao Financeiro da Via Media, que
  * decide com nota; o repasse da frota ao motorista; a Via Media como parte; os filtros; e os erros (pagamento por
  * pagar, motivo, descrição, duplicado, mensagem vazia, já resolvido) e o acesso negado (outra conta e papéis sem
- * acesso).
+ * acesso). Os anexos da conversa são lidos pelas duas partes e por mais ninguém fora da Via Media. O armazenamento S3 é
+ * simulado.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -48,11 +62,21 @@ class PaymentIssueTests extends SecurityTestSupport {
 
 	private static final String ISSUES = "/api/v1/payment-issues";
 
+	private static final String FILES = "/api/v1/files";
+
+	private static final byte[] PDF_CONTENT = "%PDF-1.7\nextrato de teste".getBytes(StandardCharsets.US_ASCII);
+
 	@Autowired
 	MockMvc mvc;
 
 	@Autowired
 	JdbcTemplate jdbc;
+
+	@Autowired
+	FileStorageService fileStorage;
+
+	@MockitoBean
+	ObjectStorageClient storage;
 
 	@Test
 	void openedIssueNotifiesThePayerWhoAnswers() throws Exception {
@@ -154,11 +178,7 @@ class PaymentIssueTests extends SecurityTestSupport {
 		Account agency = account(OrganizationType.AGENCY, Set.of(UserRole.AGENCY_ADMIN));
 		Account fleet = account(OrganizationType.FLEET, Set.of(UserRole.FLEET_MANAGER));
 		Account driver = member(fleet, Set.of(UserRole.FLEET_DRIVER));
-		UUID campaign = CampaignTestData.campaign(jdbc, agency.organizationId(), "ACTIVE", LocalDate.now().plusDays(20));
-		UUID repasse = UUID.randomUUID();
-		jdbc.update("INSERT INTO fleet_driver_payment (id, fleet_org_id, driver_user_id, campaign_id, reference_month, amount, paid_at, paid_by) "
-				+ "VALUES (?, ?, ?, ?, ?, 50, now(), ?)", repasse, fleet.organizationId(), driver.userId(), campaign,
-				Date.valueOf(LocalDate.now().withDayOfMonth(1)), fleet.userId());
+		UUID repasse = repasse(agency, fleet, driver);
 
 		report(fleet, "REPASSE", repasse, "NOT_RECEIVED", null)
 				.andExpect(status().isUnprocessableContent())
@@ -275,6 +295,108 @@ class PaymentIssueTests extends SecurityTestSupport {
 		});
 		mvc.perform(get(ISSUES).header(HttpHeaders.AUTHORIZATION, bearer(installer))).andExpect(status().isForbidden());
 		mvc.perform(get(ISSUES)).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void bothPartiesReadTheAttachmentsOfTheirConversation() throws Exception {
+		Account agency = account(OrganizationType.AGENCY, Set.of(UserRole.AGENCY_ADMIN));
+		Account agencyColleague = member(agency, Set.of(UserRole.AGENCY_USER));
+		Account fleet = account(OrganizationType.FLEET, Set.of(UserRole.FLEET_MANAGER));
+		UUID payout = payout(agency, fleet.organizationId(), "PAID");
+		UUID statement = storedPdf(fleet, "extrato.pdf");
+		UUID proof = storedPdf(agency, "comprovativo.pdf");
+		when(storage.presignDownload(anyString(), anyString(), anyString(), any(Duration.class)))
+				.thenReturn(new PresignedRequest("https://storage.test/download", Map.of(), Instant.now()));
+		report(fleet, "PAYOUT", payout, "NOT_RECEIVED", null).andExpect(status().isCreated());
+
+		readFile(agency, statement).andExpect(status().isNotFound());
+		attach(fleet, "PAYOUT", payout, statement);
+		attach(agency, "PAYOUT", payout, proof);
+
+		for (Account payer : new Account[] {agency, agencyColleague}) {
+			readFile(payer, statement).andExpect(status().isOk()).andExpect(jsonPath("$.originalName").value("extrato.pdf"));
+			mvc.perform(get(FILES + "/{id}/download-url", statement).header(HttpHeaders.AUTHORIZATION, bearer(payer.subject())))
+					.andExpect(status().isOk())
+					.andExpect(jsonPath("$.url").value("https://storage.test/download"));
+		}
+		readFile(fleet, proof).andExpect(status().isOk()).andExpect(jsonPath("$.originalName").value("comprovativo.pdf"));
+		mvc.perform(get(FILES + "/archive").param("ids", statement + "," + proof).header(HttpHeaders.AUTHORIZATION, bearer(agency.subject())))
+				.andExpect(status().isOk());
+
+		mvc.perform(post(ISSUES + "/PAYOUT/{id}/resolve", payout).header(HttpHeaders.AUTHORIZATION, bearer(fleet.subject())))
+				.andExpect(status().isOk());
+		readFile(agency, statement).andExpect(status().isOk());
+	}
+
+	@Test
+	void attachmentsStayHiddenFromWhoIsNotInTheConversation() throws Exception {
+		Account agency = account(OrganizationType.AGENCY, Set.of(UserRole.AGENCY_ADMIN));
+		Account fleet = account(OrganizationType.FLEET, Set.of(UserRole.FLEET_MANAGER));
+		Account fleetDriver = member(fleet, Set.of(UserRole.FLEET_DRIVER));
+		Account stranger = account(OrganizationType.FLEET, Set.of(UserRole.FLEET_MANAGER));
+		Account otherAgency = account(OrganizationType.AGENCY, Set.of(UserRole.AGENCY_ADMIN));
+		UUID payout = payout(agency, fleet.organizationId(), "PAID");
+		UUID otherPayout = payout(agency, stranger.organizationId(), "PAID");
+		UUID statement = storedPdf(fleet, "extrato.pdf");
+		UUID unrelated = storedPdf(fleet, "outro-documento.pdf");
+		report(fleet, "PAYOUT", payout, "NOT_RECEIVED", null).andExpect(status().isCreated());
+		report(stranger, "PAYOUT", otherPayout, "NOT_RECEIVED", null).andExpect(status().isCreated());
+		attach(fleet, "PAYOUT", payout, statement);
+
+		for (Account outsider : new Account[] {stranger, otherAgency, fleetDriver}) {
+			readFile(outsider, statement).andExpect(status().isNotFound()).andExpect(jsonPath("$.detail").value("Ficheiro não encontrado."));
+			mvc.perform(get(FILES + "/{id}/download-url", statement).header(HttpHeaders.AUTHORIZATION, bearer(outsider.subject())))
+					.andExpect(status().isNotFound());
+			mvc.perform(get(FILES + "/archive").param("ids", statement.toString()).header(HttpHeaders.AUTHORIZATION, bearer(outsider.subject())))
+					.andExpect(status().isUnprocessableContent());
+		}
+		readFile(agency, unrelated).andExpect(status().isNotFound());
+		message(stranger, "PAYOUT", otherPayout, "{\"fileId\":\"" + statement + "\"}").andExpect(status().isNotFound());
+		readFile(stranger, statement).andExpect(status().isNotFound());
+		mvc.perform(get(FILES + "/{id}", statement)).andExpect(status().isUnauthorized());
+
+		String finance = person(Set.of(UserRole.PLATFORM_FINANCE), user -> {
+		});
+		mvc.perform(get(FILES + "/{id}", statement).header(HttpHeaders.AUTHORIZATION, bearer(finance, withSecondFactor()))).andExpect(status().isOk());
+		mvc.perform(get(FILES + "/{id}", statement).header(HttpHeaders.AUTHORIZATION, bearer(finance))).andExpect(status().isForbidden());
+	}
+
+	@Test
+	void onlyTheDriverOfTheRepasseReadsTheFleetAttachment() throws Exception {
+		Account agency = account(OrganizationType.AGENCY, Set.of(UserRole.AGENCY_ADMIN));
+		Account fleet = account(OrganizationType.FLEET, Set.of(UserRole.FLEET_MANAGER));
+		Account driver = member(fleet, Set.of(UserRole.FLEET_DRIVER));
+		Account colleague = member(fleet, Set.of(UserRole.FLEET_DRIVER));
+		UUID repasse = repasse(agency, fleet, driver);
+		UUID proof = storedPdf(fleet, "transferencia.pdf");
+		report(driver, "REPASSE", repasse, "NOT_RECEIVED", null).andExpect(status().isCreated());
+		attach(fleet, "REPASSE", repasse, proof);
+
+		readFile(driver, proof).andExpect(status().isOk());
+		readFile(colleague, proof).andExpect(status().isNotFound());
+		readFile(agency, proof).andExpect(status().isNotFound());
+	}
+
+	private void attach(Account account, String kind, UUID id, UUID fileId) throws Exception {
+		message(account, kind, id, "{\"fileId\":\"" + fileId + "\"}").andExpect(status().isOk());
+	}
+
+	private ResultActions readFile(Account account, UUID fileId) throws Exception {
+		return mvc.perform(get(FILES + "/{id}", fileId).header(HttpHeaders.AUTHORIZATION, bearer(account.subject())));
+	}
+
+	private UUID storedPdf(Account uploader, String name) {
+		return fileStorage.register(fileStorage.newObjectKey(uploader.userId(), FileFormat.PDF), FileVisibility.PRIVATE, name, FileFormat.PDF,
+				PDF_CONTENT, uploader.userId());
+	}
+
+	private UUID repasse(Account agency, Account fleet, Account driver) {
+		UUID campaign = CampaignTestData.campaign(jdbc, agency.organizationId(), "ACTIVE", LocalDate.now().plusDays(20));
+		UUID repasse = UUID.randomUUID();
+		jdbc.update("INSERT INTO fleet_driver_payment (id, fleet_org_id, driver_user_id, campaign_id, reference_month, amount, paid_at, paid_by) "
+				+ "VALUES (?, ?, ?, ?, ?, 50, now(), ?)", repasse, fleet.organizationId(), driver.userId(), campaign,
+				Date.valueOf(LocalDate.now().withDayOfMonth(1)), fleet.userId());
+		return repasse;
 	}
 
 	private ResultActions report(Account account, String kind, UUID id, String reason, String note) throws Exception {

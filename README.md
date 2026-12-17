@@ -413,7 +413,8 @@ repasses da frota ao motorista (`REPASSE`); o `{id}` das rotas é o id do pagame
   `WRONG_AMOUNT` ou `OTHER` (com descrição) depois de o pagamento ser feito (ou declarado pago); quem paga só abre por
   `RECEIPT_REJECTED` num recibo recusado. Um problema por resolver por pagamento (`409`).
 - `POST .../{kind}/{id}/messages` (`text` até 2000, `fileId` opcional, enviado antes em `/api/v1/files/uploads`): a
-  resposta da outra parte passa o problema de `OPEN` a `ANSWERED`.
+  resposta da outra parte passa o problema de `OPEN` a `ANSWERED`. Quem vê o problema lê o anexo em
+  `GET /api/v1/files/{fileId}` e `/download-url`, também depois de resolvido; os outros recebem `404`.
 - `POST .../{kind}/{id}/escalate` (`note` opcional): só as partes, uma vez, e não quando a Via Media já é parte
   (`409`). Fica `ESCALATED` e passa a aparecer ao `PLATFORM_FINANCE` e ao `PLATFORM_ADMIN` (T-08.12).
 - `POST .../{kind}/{id}/resolve` (`note`): as partes ou a Via Media (que tem de escrever a nota). Fica `RESOLVED`.
@@ -593,8 +594,9 @@ com `IllegalStateException` se for chamado dentro de uma. Os pendentes esquecido
 Para ler um ficheiro privado, `GET /api/v1/files/{id}/download-url` devolve um link assinado de 5 minutos.
 Vários ficheiros vêm num ZIP com `GET /api/v1/files/archive?ids=...&name=...` (até 100). O ZIP é enviado em
 streaming, já com a resposta `200`: se o R2 falhar a meio, o cliente recebe um ZIP incompleto (os ficheiros são
-todos confirmados antes de começar, por isso só uma falha do R2 o parte). Por agora cada
-ficheiro é lido por quem o enviou e pela equipa da Via Media; as telas que partilham ficheiros entre contas
+todos confirmados antes de começar, por isso só uma falha do R2 o parte). Cada
+ficheiro é lido por quem o enviou, pela equipa da Via Media e por quem um módulo o partilha (`SharedFileAccess`:
+os anexos dos problemas com pagamentos são lidos pelas duas partes); as telas com regras próprias
 verificam o próprio acesso. As fotos para a marca são cópias sem metadados (`ImageSanitizationService`: só
 JPG e PNG, até 40 megapíxeis, por isso as fotos da instalação são enviadas em JPG). No front, o envio é `uploadFile`
 (`shared/api/files.ts`), usado pelo `FileField`.

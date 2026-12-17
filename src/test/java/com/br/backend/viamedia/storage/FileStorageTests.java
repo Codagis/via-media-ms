@@ -70,8 +70,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /**
  * Testes do armazenamento de ficheiros (RNF-08): link assinado de envio só para formatos e tamanhos aceites, sempre
  * para o bucket privado e com limite de envios por concluir, com o ficheiro registado como pendente; confirmação do
- * conteúdo (em stream) e SHA-256 na primeira utilização, nunca dentro de uma transação; acesso só a quem enviou e
- * à equipa da Via Media; ZIP com vários ficheiros; cópia de fotos sem metadados, recusando dimensões enormes; e a
+ * conteúdo (em stream) e SHA-256 na primeira utilização, nunca dentro de uma transação; um ficheiro por partilhar só é
+ * lido por quem o enviou e pela equipa da Via Media; ZIP com vários ficheiros; cópia de fotos sem metadados, recusando dimensões enormes; e a
  * consulta dos pendentes antigos para a limpeza. O armazenamento S3 é simulado.
  *
  * @author kauaferr0412
@@ -268,7 +268,7 @@ class FileStorageTests extends SecurityTestSupport {
 	}
 
 	@Test
-	void fileIsReadOnlyByItsUploaderAndThePlatformTeam() throws Exception {
+	void unsharedFileIsReadOnlyByItsUploaderAndThePlatformTeam() throws Exception {
 		String owner = person(Set.of(UserRole.FLEET_MANAGER), user -> {
 		});
 		String stranger = person(Set.of(UserRole.FLEET_MANAGER), user -> {
