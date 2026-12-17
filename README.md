@@ -519,6 +519,24 @@ Collection: `Docs/postman/via-media-painel-da-campanha.postman_collection.json` 
 cria duas campanhas `[Postman] Painel` com carros, km, GPS e um incidente, porque a reserva do T-04.02 ainda não
 existe).
 
+### Relatório final (T-02.04)
+
+`GET /api/v1/campaigns/{id}/report` para `AGENCY_ADMIN`/`AGENCY_USER` da agência dona e `ADVERTISER_USER` da marca
+anunciante da campanha (`campaign.advertiser_org_id`); outra conta responde `404`, outro papel `403`.
+
+- Só existe com pelo menos um carro instalado e todos os carros num estado final (`COMPLETED`, `RELEASED`, `NO_SHOW`,
+  `REJECTED_DAMAGE`); um carro ainda reservado, instalado, ativo, em incidente ou `REMOVED` dá `422`.
+- Resposta: `campaign` (título, marca, agência, estado, datas, categorias, locais, zonas e, só para a agência,
+  `monthlyAmount`), `whiteLabel` (logótipo com link temporário e cores da agência), `slots` (contratados, instalados,
+  concluídos, no-shows), `campaignDays`, `kmTotal`, `vehicles` (matrícula, categoria, zona, estado, instalação, remoção,
+  km e fotos de fim de instalação com link temporário), `municipalities` (km somados e matrículas por concelho),
+  `noShows` (matrículas), `incidents` (sem descrição) e `generatedAt`.
+- Nunca traz frota nem motorista. Sem a função `KM_TRACKING` no plano da agência: `kmTracking=false`, km a zero, sem
+  concelhos e o aviso em `kmTrackingNotice`. O PDF é a impressão do navegador, no front.
+
+Collection: `Docs/postman/via-media-relatorio-final.postman_collection.json` (SQL: `relatorio-final-dev.sql`, que cria
+uma campanha concluída e outra em remoção `[Postman] Relatório`).
+
 ### Limpeza RGPD (PA-12)
 
 `DataRetentionJob` corre todos os dias às 03:30 (hora de Lisboa) e apaga, em lotes:
