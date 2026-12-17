@@ -16,8 +16,9 @@ import java.util.UUID;
 
 /**
  * Consultas dos problemas de pagamento: a lista do que a pessoa pode ver (é parte do pagamento ou, no Financeiro e na
- * Administração da Via Media, o problema foi escalado ou a Via Media é parte), um problema, as mensagens, o pagamento
- * sobre o qual se abre um problema, as pessoas a avisar e o nome de quem escreve.
+ * Administração da Via Media, o problema foi escalado ou a Via Media é parte), um problema, as mensagens, se um ficheiro
+ * é anexo de um problema que a pessoa pode ver, o pagamento sobre o qual se abre um problema, as pessoas a avisar e o
+ * nome de quem escreve.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -30,6 +31,8 @@ public interface PaymentIssueCustomRepository {
 	Optional<PaymentIssueDto> findVisible(IssueViewer viewer, UUID issueId);
 
 	List<PaymentIssueMessageDto> findMessages(UUID issueId);
+
+	boolean existsVisibleAttachment(IssueViewer viewer, UUID fileId);
 
 	Optional<PaymentTargetDto> findTarget(IssueViewer viewer, IssueKind kind, UUID targetId);
 

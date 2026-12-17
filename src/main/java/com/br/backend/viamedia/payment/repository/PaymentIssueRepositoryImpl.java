@@ -212,6 +212,25 @@ public class PaymentIssueRepositoryImpl implements PaymentIssueCustomRepository 
 	}
 
 	@Override
+	public boolean existsVisibleAttachment(IssueViewer viewer, UUID fileId) {
+
+		MapSqlParameterSource params = valoresFixos(viewer).addValue("ficheiroId", fileId);
+
+		String sql = """
+				%s
+				SELECT EXISTS (
+				    SELECT 1
+				    FROM pro
+				    INNER JOIN payment_issue_message msg ON msg.issue_id = pro.issue_id
+				    WHERE pro.me IS NOT NULL
+				      AND msg.attachment_file_id = :ficheiroId
+				)
+				""".formatted(PROBLEMAS_VISIVEIS);
+
+		return Boolean.TRUE.equals(namedParameterJdbcTemplate.queryForObject(sql, params, Boolean.class));
+	}
+
+	@Override
 	public Optional<PaymentTargetDto> findTarget(IssueViewer viewer, IssueKind kind, UUID targetId) {
 
 		MapSqlParameterSource params = valoresFixos(viewer)

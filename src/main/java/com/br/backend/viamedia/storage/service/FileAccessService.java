@@ -28,10 +28,11 @@ import java.util.zip.ZipOutputStream;
 
 /**
  * Leitura de ficheiros: dados, link assinado e temporário e transferência de vários ficheiros num ZIP. Um ficheiro
- * pendente é confirmado na primeira leitura ({@link FileConfirmationService}). Por agora
- * cada ficheiro é lido por quem o enviou e pela equipa da Via Media; as telas que partilham ficheiros entre contas
- * (por exemplo, as fotos para a marca) verificam o próprio acesso e usam {@link #downloadUrl(StoredFileDto)} e
- * {@link #writeArchive(List, OutputStream)}. Quem não pode ler um ficheiro recebe "não encontrado".
+ * pendente é confirmado na primeira leitura ({@link FileConfirmationService}). Cada ficheiro é lido por quem o enviou,
+ * pela equipa da Via Media e por quem um módulo o partilha ({@link SharedFileAccess}, por exemplo os anexos dos
+ * problemas com pagamentos). As telas com regras próprias (por exemplo, as fotos para a marca) verificam o próprio
+ * acesso e usam {@link #downloadUrl(StoredFileDto)} e {@link #writeArchive(List, OutputStream)}. Quem não pode ler um
+ * ficheiro recebe "não encontrado".
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -50,6 +51,8 @@ public class FileAccessService {
 	private final StoredFileRepository files;
 
 	private final FileConfirmationService confirmation;
+
+	private final List<SharedFileAccess> sharedAccesses;
 
 	public FileDto describe(UUID fileId, AuthenticatedUser reader) {
 		return FileDto.of(readable(fileId, reader));
@@ -104,8 +107,12 @@ public class FileAccessService {
 		}
 	}
 
-	private static boolean canRead(StoredFileDto file, AuthenticatedUser reader) {
-		return reader.id().equals(file.getUploadedBy()) || reader.isPlatformStaff();
+	private boolean canRead(StoredFileDto file, AuthenticatedUser reader) {
+		return reader.id().equals(file.getUploadedBy()) || reader.isPlatformStaff() || isSharedWith(file, reader);
+	}
+
+	private boolean isSharedWith(StoredFileDto file, AuthenticatedUser reader) {
+		return sharedAccesses.stream().anyMatch(access -> access.isSharedWith(file.getId(), reader));
 	}
 
 	private static String uniqueName(String originalName, Map<String, Integer> usedNames) {
