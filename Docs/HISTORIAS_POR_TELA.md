@@ -900,7 +900,7 @@ validada pela Via Media.
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| `AGENCY_ADMIN`, `AGENCY_USER` | `/agency/installers` · Web | P1 | ✅ | T-00.04 |
+| `AGENCY_ADMIN`, `AGENCY_USER` | `/agency/installers` · Web | P1 | ⬜ | T-00.04 |
 
 **Origem:** US-06.02, US-10.06
 
@@ -919,14 +919,6 @@ validada pela Via Media.
 **Critérios de aceitação**
 1. Dado um instalador ligado à agência A, quando a agência B o regista pelo NIF, então fica ligado às duas e cada
    uma só vê as próprias campanhas dele.
-
-**Estado do back-end:** feito (19/12/2026). `GET /api/v1/agency/installers` (ligados e convites por aceitar),
-`GET /api/v1/agency/installers/lookup?nif=`, `POST /api/v1/agency/installers` (liga o instalador que já existe ou cria
-o convite `INSTALLER` de 7 dias, aceite em `/api/v1/account-invites/{token}/accept`, que cria a empresa já ligada) e
-`DELETE /api/v1/agency/installers/{id}` (remove só a ligação). Exige a função `INSTALLERS` no plano. Sem migration
-(V3/V4 já têm `organization_installer` e `account_invite.agency_org_id`). Falta: enviar por e-mail o link do convite e
-avisar o instalador ligado quando a RNF-09 existir (os eventos já são publicados), cancelar e reenviar convites, e a
-vista do instalador só com as campanhas das agências que o registaram (T-06.x).
 
 ---
 

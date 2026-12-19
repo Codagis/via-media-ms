@@ -16,7 +16,7 @@ import java.util.stream.Collectors;
 
 /**
  * Consulta dos planos de serviço que se podem escolher (os não arquivados), com as funções de cada um, e
- * verificação de que um plano escolhido existe e não está arquivado e de que um plano inclui uma função.
+ * verificação de que um plano escolhido existe e não está arquivado.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -41,10 +41,6 @@ public class PlanQueryService {
 
 	public boolean isSelectable(UUID planId) {
 		return plans.isSelectable(planId);
-	}
-
-	public boolean includes(UUID planId, PlanFeature feature) {
-		return plans.findById(planId).filter(plan -> plan.includes(feature)).isPresent();
 	}
 
 }
