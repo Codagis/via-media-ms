@@ -782,7 +782,7 @@ das participações e do GPS.
 `POST /api/v1/pricing/quote`, `POST /api/v1/campaigns`, `PUT`/`GET /api/v1/campaigns/{id}` e
 `POST /api/v1/campaigns/{id}/publish` (snapshot em `campaign_contract` com SHA-256, imutável pela V22; plano congelado;
 `OPEN`). Sem aprovação da Via Media e com um valor único por campanha (padrão da ❓ P4). Falta: a divulgação ao publicar
-(PA-02) e os clientes (`GET /api/v1/agency/clients`, T-02.05).
+(PA-02). Os clientes (`GET /api/v1/agency/clients`) estão feitos em T-02.05.
 
 ---
 
@@ -876,7 +876,7 @@ validada pela Via Media.
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| `AGENCY_ADMIN`, `AGENCY_USER` | `/agency/clients` · Web (oculto para marca direta) | P1 | 🟡 | T-00.04 |
+| `AGENCY_ADMIN`, `AGENCY_USER` | `/agency/clients` · Web (oculto para marca direta) | P1 | ✅ | T-00.04 |
 
 **Origem:** US-06.01
 
@@ -892,6 +892,14 @@ validada pela Via Media.
 **Critérios de aceitação**
 1. Dado uma marca registada, então aparece na lista e na fila de T-08.02.
 2. Dado uma marca não validada, quando o utilizador dela entra, então vê o aviso de validação pendente (T-00.05).
+
+**Estado do back-end:** feito (19/12/2026). `GET /api/v1/agency/clients` (página com pesquisa `q`, filtro `approval`,
+ordenada pelo nome, com `campaigns`), `POST /api/v1/agency/clients` (marca `PENDING` e utilizador `ADVERTISER_USER`
+com o convite de ativação do Keycloak; publica `ClientBrandRegisteredEvent`) e `PUT /api/v1/agency/clients/{id}`
+(nome, morada e contacto; o NIF e o e-mail não mudam). Sem migration (o esquema de V3 já cobre). A marca direta não
+regista clientes (`422`). Falta: a fila de validação e a aprovação (T-08.02), o envio do aviso à Operações quando a
+RNF-09 existir (o evento já é publicado), o IBAN e o logótipo da marca (não pedidos pelo card) e bloquear a área da
+marca até ser validada (hoje o `/me` traz `approval: PENDING` e o front mostra o aviso).
 
 ---
 

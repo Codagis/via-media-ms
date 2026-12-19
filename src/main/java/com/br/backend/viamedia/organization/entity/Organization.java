@@ -173,8 +173,11 @@ public class Organization extends AuditableEntity {
 	public static Organization registerAdvertiser(UUID agencyOrgId, String name, TaxNumber taxNumber, EmailAddress email) {
 		Organization advertiser = new Organization(OrganizationType.ADVERTISER, name, taxNumber, email);
 		advertiser.agencyOrgId = DomainGuard.notNull(agencyOrgId, "A empresa de publicidade");
-		advertiser.review = AccountReview.preApproved();
 		return advertiser;
+	}
+
+	public boolean isClientOf(UUID agencyOrgId) {
+		return type == OrganizationType.ADVERTISER && this.agencyOrgId.equals(agencyOrgId);
 	}
 
 	public void rename(String name) {

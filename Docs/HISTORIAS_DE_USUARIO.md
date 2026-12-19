@@ -624,7 +624,7 @@ TVDE? *Padrão:* não exige.
 
 | Prioridade | Estado | Depende de |
 |---|---|---|
-| P1 | 🟡 Modelo de dados feito | US-02.05 |
+| P1 | 🟡 Registo e lista feitos (T-02.05); falta a validação (T-08.02) | US-02.05 |
 
 **Requisitos**
 - Dados obrigatórios: nome, NIF e e-mail da marca.

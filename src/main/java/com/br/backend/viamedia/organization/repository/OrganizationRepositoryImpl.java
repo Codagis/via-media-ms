@@ -3,6 +3,8 @@ package com.br.backend.viamedia.organization.repository;
 import com.br.backend.viamedia.document.enums.DocumentOwnerType;
 import com.br.backend.viamedia.document.enums.DocumentStatus;
 import com.br.backend.viamedia.organization.dto.AccountRequirementRowDto;
+import com.br.backend.viamedia.organization.dto.AgencyClientDto;
+import com.br.backend.viamedia.organization.dto.AgencyClientFilter;
 import com.br.backend.viamedia.organization.dto.CompanyDto;
 import com.br.backend.viamedia.organization.dto.OrganizationSummaryDto;
 import com.br.backend.viamedia.organization.enums.AccountApproval;
@@ -10,11 +12,15 @@ import com.br.backend.viamedia.organization.enums.AccountRequirement;
 import com.br.backend.viamedia.organization.enums.IbanRequestStatus;
 import com.br.backend.viamedia.organization.enums.OrganizationType;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.sql.Types;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -314,6 +320,135 @@ public class OrganizationRepositoryImpl implements OrganizationCustomRepository 
 				""";
 
 		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(AccountRequirementRowDto.class));
+	}
+
+	@Override
+	public Page<AgencyClientDto> findAgencyClients(UUID agencyOrgId, AgencyClientFilter filter, Pageable pageable) {
+
+		String caractereEscapeLike = "\\";
+		String padraoTexto = padraoContem(filter.text(), caractereEscapeLike);
+		String estadoFiltrado = Optional.ofNullable(filter.approval()).map(Enum::name).orElse(null);
+		int quantidadeMaxima = pageable.getPageSize();
+		long linhasIgnoradas = pageable.getOffset();
+
+		MapSqlParameterSource params = clientParams(agencyOrgId)
+				.addValue("padraoTexto", padraoTexto, Types.VARCHAR)
+				.addValue("caractereEscapeLike", caractereEscapeLike)
+				.addValue("estadoFiltrado", estadoFiltrado, Types.VARCHAR)
+				.addValue("quantidadeMaxima", quantidadeMaxima)
+				.addValue("linhasIgnoradas", linhasIgnoradas);
+
+		String filtros = """
+				FROM organization org
+				WHERE org.type = :anunciante
+				  AND org.agency_org_id = :agenciaId
+				  AND (CAST(:estadoFiltrado AS varchar) IS NULL OR org.approval = :estadoFiltrado)
+				  AND (
+				      CAST(:padraoTexto AS varchar) IS NULL
+				      OR org.name ILIKE :padraoTexto ESCAPE :caractereEscapeLike
+				      OR org.nif ILIKE :padraoTexto ESCAPE :caractereEscapeLike
+				      OR org.email ILIKE :padraoTexto ESCAPE :caractereEscapeLike
+				  )
+				""";
+
+		String sql = """
+				%s
+				%s
+				ORDER BY lower(org.name), org.id
+				LIMIT :quantidadeMaxima OFFSET :linhasIgnoradas
+				""".formatted(clientColumns(), filtros);
+
+		String sqlTotal = """
+				SELECT COUNT(*)
+				%s
+				""".formatted(filtros);
+
+		List<AgencyClientDto> pagina = namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(AgencyClientDto.class));
+		Long total = namedParameterJdbcTemplate.queryForObject(sqlTotal, params, Long.class);
+		return new PageImpl<>(pagina, pageable, total);
+	}
+
+	@Override
+	public Optional<AgencyClientDto> findAgencyClient(UUID agencyOrgId, UUID clientId) {
+
+		MapSqlParameterSource params = clientParams(agencyOrgId)
+				.addValue("clienteId", clientId);
+
+		String sql = """
+				%s
+				FROM organization org
+				WHERE org.id = :clienteId
+				  AND org.type = :anunciante
+				  AND org.agency_org_id = :agenciaId
+				""".formatted(clientColumns());
+
+		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(AgencyClientDto.class)).stream().findFirst();
+	}
+
+	@Override
+	public boolean existsAgencyClientTaxNumber(UUID agencyOrgId, String taxNumber) {
+
+		String anunciante = OrganizationType.ADVERTISER.name();
+
+		MapSqlParameterSource params = new MapSqlParameterSource()
+				.addValue("anunciante", anunciante)
+				.addValue("agenciaId", agencyOrgId)
+				.addValue("nif", taxNumber);
+
+		String sql = """
+				SELECT EXISTS (
+				    SELECT 1
+				    FROM organization org
+				    WHERE org.type = :anunciante
+				      AND org.agency_org_id = :agenciaId
+				      AND org.nif = :nif
+				)
+				""";
+
+		return Boolean.TRUE.equals(namedParameterJdbcTemplate.queryForObject(sql, params, Boolean.class));
+	}
+
+	private static MapSqlParameterSource clientParams(UUID agencyOrgId) {
+
+		String anunciante = OrganizationType.ADVERTISER.name();
+		String contaRecusada = AccountApproval.REJECTED.name();
+
+		return new MapSqlParameterSource()
+				.addValue("anunciante", anunciante)
+				.addValue("contaRecusada", contaRecusada)
+				.addValue("agenciaId", agencyOrgId);
+	}
+
+	private static String clientColumns() {
+		return """
+				SELECT
+				    org.id id,
+				    org.name name,
+				    org.nif nif,
+				    org.email email,
+				    org.address address,
+				    org.postal_code postalCode,
+				    org.district district,
+				    org.municipality municipality,
+				    org.manager_name managerName,
+				    org.manager_email managerEmail,
+				    org.manager_phone managerPhone,
+				    org.approval approval,
+				    CASE WHEN org.approval = :contaRecusada THEN org.approval_note END approvalNote,
+				    (SELECT COUNT(*) FROM campaign cmp WHERE cmp.advertiser_org_id = org.id AND cmp.agency_org_id = org.agency_org_id) campaigns,
+				    org.created_at createdAt
+				""";
+	}
+
+	private static String padraoContem(String texto, String caractereEscapeLike) {
+		return Optional.ofNullable(texto)
+				.map(String::strip)
+				.filter(limpo -> !limpo.isEmpty())
+				.map(limpo -> limpo.replace(caractereEscapeLike, caractereEscapeLike + caractereEscapeLike)
+						.replace("%", caractereEscapeLike + "%")
+						.replace("_", caractereEscapeLike + "_"))
+				.map(escapado -> "%" + escapado + "%")
+				.orElse(null);
 	}
 
 }
