@@ -3,7 +3,9 @@ package com.br.backend.viamedia.organization.repository;
 import com.br.backend.viamedia.document.enums.DocumentOwnerType;
 import com.br.backend.viamedia.document.enums.DocumentStatus;
 import com.br.backend.viamedia.organization.dto.AccountRequirementRowDto;
+import com.br.backend.viamedia.organization.dto.AgencyInstallerDto;
 import com.br.backend.viamedia.organization.dto.CompanyDto;
+import com.br.backend.viamedia.organization.dto.InstallerLookupDto;
 import com.br.backend.viamedia.organization.dto.OrganizationSummaryDto;
 import com.br.backend.viamedia.organization.enums.AccountApproval;
 import com.br.backend.viamedia.organization.enums.AccountRequirement;
@@ -314,6 +316,62 @@ public class OrganizationRepositoryImpl implements OrganizationCustomRepository 
 				""";
 
 		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(AccountRequirementRowDto.class));
+	}
+
+	@Override
+	public List<AgencyInstallerDto> findAgencyInstallers(UUID agencyOrgId) {
+
+		String empresaInstaladora = OrganizationType.INSTALLER_COMPANY.name();
+
+		MapSqlParameterSource params = new MapSqlParameterSource()
+				.addValue("empresaInstaladora", empresaInstaladora)
+				.addValue("agenciaId", agencyOrgId);
+
+		String sql = """
+				SELECT
+				    org.id id,
+				    org.name name,
+				    org.nif nif,
+				    org.email email,
+				    org.manager_name managerName,
+				    org.manager_phone managerPhone,
+				    org.approval approval
+				FROM organization org
+				JOIN organization_installer ois ON ois.installer_org_id = org.id
+				WHERE org.type = :empresaInstaladora
+				  AND ois.agency_org_id = :agenciaId
+				ORDER BY lower(org.name), org.id
+				""";
+
+		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(AgencyInstallerDto.class));
+	}
+
+	@Override
+	public Optional<InstallerLookupDto> findInstallerByTaxNumber(UUID agencyOrgId, String taxNumber) {
+
+		String empresaInstaladora = OrganizationType.INSTALLER_COMPANY.name();
+
+		MapSqlParameterSource params = new MapSqlParameterSource()
+				.addValue("empresaInstaladora", empresaInstaladora)
+				.addValue("agenciaId", agencyOrgId)
+				.addValue("nif", taxNumber);
+
+		String sql = """
+				SELECT
+				    org.id id,
+				    org.name name,
+				    EXISTS (
+				        SELECT 1
+				        FROM organization_installer ois
+				        WHERE ois.installer_org_id = org.id
+				          AND ois.agency_org_id = :agenciaId
+				    ) linked
+				FROM organization org
+				WHERE org.type = :empresaInstaladora
+				  AND org.nif = :nif
+				""";
+
+		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(InstallerLookupDto.class)).stream().findFirst();
 	}
 
 }
