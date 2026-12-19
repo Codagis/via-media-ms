@@ -1,5 +1,9 @@
 package com.br.backend.viamedia.fleet.repository;
 
+import com.br.backend.viamedia.commons.enums.VehicleCategory;
+import com.br.backend.viamedia.fleet.dto.InventoryKmRowDto;
+import com.br.backend.viamedia.fleet.dto.InventoryRowDto;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -17,5 +21,9 @@ public interface VehicleCustomRepository {
 	boolean isOwnedBy(UUID vehicleId, UUID organizationId);
 
 	List<UUID> findUnclassifiedIds(String brand, String model);
+
+	List<InventoryRowDto> findInventory(String district, VehicleCategory category);
+
+	List<InventoryKmRowDto> findKmByZone();
 
 }

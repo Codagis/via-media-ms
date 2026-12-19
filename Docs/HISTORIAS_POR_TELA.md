@@ -936,7 +936,7 @@ vista do instalador só com as campanhas das agências que o registaram (T-06.x)
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| `AGENCY_ADMIN`, `AGENCY_USER` | `/agency/inventory` · Web | P3 | ⬜ | T-05.02 |
+| `AGENCY_ADMIN`, `AGENCY_USER` | `/agency/inventory` · Web | P3 | ✅ | T-05.02 |
 
 **Origem:** US-14.03
 
@@ -944,6 +944,13 @@ vista do instalador só com as campanhas das agências que o registaram (T-06.x)
 - Mostra a contagem de carros `ACTIVE` de contas aprovadas por distrito, concelho e categoria.
 - Mostra os km históricos por zona.
 - **Nunca** mostra matrículas.
+
+**Estado do back-end:** `GET /api/v1/inventory?district=&category=` (carros `ACTIVE` de contas aprovadas por distrito,
+concelho e categoria; um carro conta em cada categoria) e `GET /api/v1/inventory/km-average` (km das participações com
+km registados, pela origem do carro e pela categoria; com `participations` para a média). Só `AGENCY_ADMIN` e
+`AGENCY_USER`, só agregados, sem matrículas. Sem migration (usa `vehicle`, `vehicle_category` e
+`campaign_vehicle_km_daily`). Os números dependem dos carros ficarem `ACTIVE` (T-05.02, ainda 🟡) e do registo de km
+pelo GPS do app (T-06.02).
 
 ---
 

@@ -559,6 +559,20 @@ O e-mail com o link do convite ainda não é enviado (RNF-09): a agência partil
 
 Collection: `Docs/postman/via-media-instaladores-da-agencia.postman_collection.json`.
 
+### Inventário potencial (T-02.07)
+
+Só `AGENCY_ADMIN` e `AGENCY_USER`. Só agregados de toda a rede: nunca matrículas, motoristas nem contas.
+
+- `GET /api/v1/inventory?district=&category=`: `[{ district, municipality, category, count }]`, os carros `ACTIVE`
+  de contas aprovadas por distrito, concelho e categoria (um carro conta em cada categoria que faz), ordenados por
+  distrito, concelho e categoria. Filtros opcionais: `district` (nome exato) e `category` (`STANDARD`, `GREEN`,
+  `PLUS`, `PREMIUM`; outro valor dá `400 invalid_request`).
+- `GET /api/v1/inventory/km-average`: `[{ district, municipality, category, km, participations }]`, os km somados das
+  participações com km registados (`campaign_vehicle_km_daily`), agrupados pelo distrito e concelho de origem do
+  carro e pela categoria da participação. A média por participação é `km / participations`.
+
+Collection: `Docs/postman/via-media-inventario-potencial.postman_collection.json` (dados: `inventario-potencial-dev.sql`).
+
 ### Limpeza RGPD (PA-12)
 
 `DataRetentionJob` corre todos os dias às 03:30 (hora de Lisboa) e apaga, em lotes:

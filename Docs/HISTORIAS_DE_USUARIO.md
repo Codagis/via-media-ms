@@ -1332,7 +1332,7 @@ concelhos? *Padrão:* vê a matrícula e os km.
 
 | Prioridade | Estado | Depende de |
 |---|---|---|
-| P3 | ⬜ | US-04.03 |
+| P3 | ✅ | US-04.03 |
 
 **Requisitos**
 - Contagem de carros `ACTIVE` de contas aprovadas por distrito, concelho e categoria; **nunca** matrículas.
