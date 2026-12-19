@@ -1,6 +1,5 @@
 package com.br.backend.viamedia.organization.service;
 
-import com.br.backend.viamedia.commons.exception.ResourceNotFoundException;
 import com.br.backend.viamedia.commons.vo.ContactPerson;
 import com.br.backend.viamedia.commons.vo.EmailAddress;
 import com.br.backend.viamedia.commons.vo.TaxNumber;
@@ -27,7 +26,6 @@ import java.util.UUID;
  * convidou. O registo corre sempre dentro da transação de quem o pede, para a conta e a primeira pessoa ficarem
  * gravadas juntas. Diz também qual é a conta da própria Via Media, onde entra a equipa interna. O motorista
  * independente é a sua própria conta ({@code INDEPENDENT}, por validar), com o regime de IVA e os pagamentos diretos.
- * Liga e desliga uma empresa instaladora que já existe a uma empresa de publicidade (T-02.06).
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -87,26 +85,6 @@ public class OrganizationRegistrationService {
 		organization.changeContacts(driver.email(), null, driver);
 		organization.configurePayouts(INDEPENDENT_PAYMENTS, vatRegime, false);
 		return organizations.saveAndFlush(organization).getId();
-	}
-
-	@Transactional
-	public void linkInstaller(UUID installerOrgId, UUID agencyOrgId) {
-		Organization installer = organizations.findById(installerOrgId).orElseThrow(OrganizationRegistrationService::installerNotFound);
-		installer.serveAgency(agencyOrgId);
-		organizations.saveAndFlush(installer);
-	}
-
-	@Transactional
-	public void unlinkInstaller(UUID installerOrgId, UUID agencyOrgId) {
-		Organization installer = organizations.findById(installerOrgId)
-				.filter(found -> found.servedAgencies().contains(agencyOrgId))
-				.orElseThrow(OrganizationRegistrationService::installerNotFound);
-		installer.stopServingAgency(agencyOrgId);
-		organizations.saveAndFlush(installer);
-	}
-
-	private static ResourceNotFoundException installerNotFound() {
-		return new ResourceNotFoundException("Este instalador não trabalha com a sua empresa.");
 	}
 
 }

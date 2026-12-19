@@ -537,28 +537,6 @@ anunciante da campanha (`campaign.advertiser_org_id`); outra conta responde `404
 Collection: `Docs/postman/via-media-relatorio-final.postman_collection.json` (SQL: `relatorio-final-dev.sql`, que cria
 uma campanha concluída e outra em remoção `[Postman] Relatório`).
 
-### Instaladores da agência (T-02.06)
-
-Só `AGENCY_ADMIN` e `AGENCY_USER`; a agência vem sempre da sessão. O instalador nunca se regista sozinho; o pagamento
-dele é feito pela agência fora da plataforma (❓ P7, padrão).
-
-- `GET /api/v1/agency/installers`: `{ linked, invites }`: as empresas instaladoras que trabalham com a agência (com
-  `users`, os nomes das pessoas de cada uma), por ordem do nome, e os convites ainda por aceitar e dentro da validade.
-- `GET /api/v1/agency/installers/lookup?nif=`: `{ id, name, linked }` do instalador com este NIF; `404` se não
-  existe; NIF inválido dá `422` com `fields.nif`.
-- `POST /api/v1/agency/installers` (`{ "nif", "companyName", "name", "email", "phone" }`): exige a função
-  `INSTALLERS` no plano (senão `422`). Se o instalador já existe, basta o NIF: fica ligado também a esta agência
-  (`201` com `linked`; `409` se já estava; publica `InstallerLinkedEvent`). Senão cria o convite `INSTALLER` válido 7
-  dias (`201` com `invite` e `activationPath` = `/ativar/{token}`, que só aparece nesta resposta; publica
-  `InstallerInvitedEvent`). Ao aceitar em `POST /api/v1/account-invites/{token}/accept` (T-00.04) a empresa nasce
-  aprovada e ligada à agência.
-- `DELETE /api/v1/agency/installers/{id}`: remove a ligação (`204`); um instalador que não trabalha com a agência dá
-  `404`. A empresa instaladora e as outras ligações ficam.
-
-O e-mail com o link do convite ainda não é enviado (RNF-09): a agência partilha o `activationPath`.
-
-Collection: `Docs/postman/via-media-instaladores-da-agencia.postman_collection.json`.
-
 ### Limpeza RGPD (PA-12)
 
 `DataRetentionJob` corre todos os dias às 03:30 (hora de Lisboa) e apaga, em lotes:

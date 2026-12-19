@@ -643,7 +643,7 @@ TVDE? *Padrão:* não exige.
 
 | Prioridade | Estado | Depende de |
 |---|---|---|
-| P1 | ✅ Feito (T-02.06) | US-02.05 |
+| P1 | ⬜ | US-02.05 |
 
 **Requisitos**
 - Pesquisa pelo NIF: se o instalador já existe (trabalha para outra agência), é só ligado; senão é criado.
