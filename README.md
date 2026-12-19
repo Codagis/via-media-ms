@@ -537,6 +537,26 @@ anunciante da campanha (`campaign.advertiser_org_id`); outra conta responde `404
 Collection: `Docs/postman/via-media-relatorio-final.postman_collection.json` (SQL: `relatorio-final-dev.sql`, que cria
 uma campanha concluída e outra em remoção `[Postman] Relatório`).
 
+### Clientes (marcas) da agência (T-02.05)
+
+Só `AGENCY_ADMIN` e `AGENCY_USER`; a agência vem sempre da sessão. Uma marca de outra agência responde `404`.
+
+- `GET /api/v1/agency/clients?q=&approval=&page=0&size=20`: página (`content`, `page`, `size`, `totalElements`,
+  `totalPages`) das marcas da agência, ordenadas pelo nome. `q` procura no nome, NIF ou e-mail; `approval` filtra
+  pelo estado da validação. Cada marca traz a morada, o contacto, `approval` (com `approvalNote` só quando recusada) e
+  `campaigns` (quantas campanhas a agência tem para ela).
+- `POST /api/v1/agency/clients` (`{ "name", "nif", "email", "address", "postalCode", "district", "municipality",
+  "managerName", "managerPhone" }`, só os três primeiros obrigatórios; a morada vem completa ou não vem): cria a marca
+  **por validar** (`PENDING`, entra na fila da Via Media de T-08.02) e o utilizador `ADVERTISER_USER` com o e-mail da
+  marca, que recebe do Keycloak o e-mail para confirmar o endereço e definir a senha. A agência pode já criar
+  campanhas para ela. NIF repetido na agência ou e-mail já usado dão `422` com `fields`. Devolve `201` com a marca.
+  Publica `ClientBrandRegisteredEvent` (ponto de disparo do aviso à Operações, RNF-09). Uma marca direta dá `422`.
+- `PUT /api/v1/agency/clients/{id}` (o mesmo corpo): corrige o nome, a morada e o contacto. O NIF e o e-mail não
+  mudam (`422` com o campo).
+
+O utilizador da marca entra, mas `GET /api/v1/me` traz `approval: PENDING` até a Via Media validar (aviso de T-00.05).
+
+Collection: `Docs/postman/via-media-clientes-da-agencia.postman_collection.json`.
 ### Instaladores da agência (T-02.06)
 
 Só `AGENCY_ADMIN` e `AGENCY_USER`; a agência vem sempre da sessão. O instalador nunca se regista sozinho; o pagamento

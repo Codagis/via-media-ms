@@ -4,6 +4,7 @@ import com.br.backend.viamedia.commons.exception.ResourceNotFoundException;
 import com.br.backend.viamedia.commons.vo.ContactPerson;
 import com.br.backend.viamedia.commons.vo.EmailAddress;
 import com.br.backend.viamedia.commons.vo.TaxNumber;
+import com.br.backend.viamedia.organization.dto.ClientBrandData;
 import com.br.backend.viamedia.organization.dto.CompanyRegistration;
 import com.br.backend.viamedia.organization.entity.Organization;
 import com.br.backend.viamedia.organization.enums.OrganizationType;
@@ -27,6 +28,7 @@ import java.util.UUID;
  * convidou. O registo corre sempre dentro da transação de quem o pede, para a conta e a primeira pessoa ficarem
  * gravadas juntas. Diz também qual é a conta da própria Via Media, onde entra a equipa interna. O motorista
  * independente é a sua própria conta ({@code INDEPENDENT}, por validar), com o regime de IVA e os pagamentos diretos.
+ * As marcas clientes de uma empresa de publicidade (T-02.05) nascem por validar e só essa agência as altera.
  * Liga e desliga uma empresa instaladora que já existe a uma empresa de publicidade (T-02.06).
  *
  * @author kauaferr0412
@@ -87,6 +89,23 @@ public class OrganizationRegistrationService {
 		organization.changeContacts(driver.email(), null, driver);
 		organization.configurePayouts(INDEPENDENT_PAYMENTS, vatRegime, false);
 		return organizations.saveAndFlush(organization).getId();
+	}
+
+	@Transactional(propagation = Propagation.MANDATORY)
+	public UUID registerClientBrand(UUID agencyOrgId, ClientBrandData client) {
+		Organization brand = Organization.registerAdvertiser(agencyOrgId, client.name(), client.taxNumber(), client.email());
+		brand.changeContacts(client.email(), client.address(), client.manager());
+		return organizations.saveAndFlush(brand).getId();
+	}
+
+	@Transactional
+	public void changeClientBrand(UUID agencyOrgId, UUID clientId, ClientBrandData client) {
+		Organization brand = organizations.findById(clientId)
+				.filter(found -> found.isClientOf(agencyOrgId))
+				.orElseThrow(() -> new ResourceNotFoundException("Esta marca não é cliente da sua empresa."));
+		brand.rename(client.name());
+		brand.changeContacts(client.email(), client.address(), client.manager());
+		organizations.saveAndFlush(brand);
 	}
 
 	@Transactional

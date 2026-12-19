@@ -1,0 +1,382 @@
+{
+  "info": {
+    "name": "Via Media · Clientes (marcas) da agência (T-02.05)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Lista, registo e correção das marcas clientes da agência. Só para `AGENCY_ADMIN` e `AGENCY_USER`; a agência vem da sessão.\n\n**Como testar:**\n1. Na aba *Authorization* da collection, peça o token (*Get New Access Token*) com o administrador ou um utilizador de uma agência que **não** seja marca direta.\n2. Mude `clientNif` (um NIF válido ainda não usado nesta agência, por exemplo 503504564) e `clientEmail` (um e-mail ainda sem conta).\n3. Corra os pedidos por ordem. Depois de «Registar marca», o e-mail de ativação aparece no Mailpit (http://localhost:8025); ao entrar, o utilizador da marca vê em `GET /api/v1/me` `approval: PENDING`.\n4. Com o token de uma frota ou de uma marca, as rotas dão 403; com uma agência marca direta, «Registar marca» dá 422."
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "via-media-swagger",
+        "type": "string"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+        "type": "string"
+      },
+      {
+        "key": "useBrowser",
+        "value": false,
+        "type": "boolean"
+      },
+      {
+        "key": "challengeAlgorithm",
+        "value": "S256",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "openid",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      },
+      {
+        "key": "tokenName",
+        "value": "Via Media",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "clientNif",
+      "value": "503504564"
+    },
+    {
+      "key": "clientEmail",
+      "value": "marca.exemplo@exemplo.pt"
+    },
+    {
+      "key": "clientId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Clientes da agência",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/clients?page=0&size=20",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "clients"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "0"
+            },
+            {
+              "key": "size",
+              "value": "20"
+            }
+          ]
+        },
+        "description": "Página com as marcas da agência, ordenadas pelo nome. Filtros opcionais: `q` (nome, NIF ou e-mail), `approval` (`PENDING`, `APPROVED`, `REJECTED`), `page`, `size` (1 a 100)."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('página', () => pm.expect(pm.response.json()).to.have.property('content'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Registar marca",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/clients",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "clients"
+          ]
+        },
+        "description": "Cria a marca por validar (`PENDING`) e o utilizador `ADVERTISER_USER` com o e-mail da marca, que recebe o e-mail de ativação (Mailpit em dev). Guarda o id em `clientId`.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Marca Exemplo\",\n  \"nif\": \"{{clientNif}}\",\n  \"email\": \"{{clientEmail}}\",\n  \"address\": \"Rua Augusta, 1\",\n  \"postalCode\": \"1100-048\",\n  \"district\": \"Lisboa\",\n  \"municipality\": \"Lisboa\",\n  \"managerName\": \"Ana Marca\",\n  \"managerPhone\": \"912345678\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "pm.test('pendente', () => pm.expect(pm.response.json().approval).to.eql('PENDING'));",
+              "pm.collectionVariables.set('clientId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Registar a mesma marca outra vez",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/clients",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "clients"
+          ]
+        },
+        "description": "O mesmo NIF na mesma agência e o e-mail já usado dão 422 com `fields.nif` e `fields.email`.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Marca Exemplo\",\n  \"nif\": \"{{clientNif}}\",\n  \"email\": \"{{clientEmail}}\",\n  \"address\": \"Rua Augusta, 1\",\n  \"postalCode\": \"1100-048\",\n  \"district\": \"Lisboa\",\n  \"municipality\": \"Lisboa\",\n  \"managerName\": \"Ana Marca\",\n  \"managerPhone\": \"912345678\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422', () => pm.response.to.have.status(422));",
+              "pm.test('campos', () => pm.expect(pm.response.json().fields).to.have.keys('nif', 'email'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Registar sem dados obrigatórios",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/clients",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "clients"
+          ]
+        },
+        "description": "Sem nome, NIF nem e-mail: 400 `invalid_request` com todos os campos em `fields`.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"\",\n  \"nif\": \"\",\n  \"email\": \"\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));",
+              "pm.test('campos', () => pm.expect(pm.response.json().fields).to.include.keys('name', 'nif', 'email'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Corrigir a marca",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/clients/{{clientId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "clients",
+            "{{clientId}}"
+          ]
+        },
+        "description": "Muda o nome, a morada e o contacto. O NIF e o e-mail têm de ser os mesmos.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Marca Exemplo Renovada\",\n  \"nif\": \"{{clientNif}}\",\n  \"email\": \"{{clientEmail}}\",\n  \"address\": \"Rua Augusta, 1\",\n  \"postalCode\": \"1100-048\",\n  \"district\": \"Lisboa\",\n  \"municipality\": \"Lisboa\",\n  \"managerName\": \"Rui Contacto\",\n  \"managerPhone\": \"912345678\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('nome novo', () => pm.expect(pm.response.json().name).to.eql('Marca Exemplo Renovada'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Corrigir mudando o NIF",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/clients/{{clientId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "clients",
+            "{{clientId}}"
+          ]
+        },
+        "description": "Mudar o NIF ou o e-mail dá 422 com o campo.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Marca Exemplo\",\n  \"nif\": \"500000000\",\n  \"email\": \"{{clientEmail}}\",\n  \"address\": \"Rua Augusta, 1\",\n  \"postalCode\": \"1100-048\",\n  \"district\": \"Lisboa\",\n  \"municipality\": \"Lisboa\",\n  \"managerName\": \"Ana Marca\",\n  \"managerPhone\": \"912345678\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422', () => pm.response.to.have.status(422));",
+              "pm.test('nif', () => pm.expect(pm.response.json().fields).to.have.property('nif'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Corrigir uma marca que não é minha",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/clients/00000000-0000-0000-0000-000000000000",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "clients",
+            "00000000-0000-0000-0000-000000000000"
+          ]
+        },
+        "description": "Uma marca de outra agência (ou inexistente) dá 404.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Marca Exemplo\",\n  \"nif\": \"{{clientNif}}\",\n  \"email\": \"{{clientEmail}}\",\n  \"address\": \"Rua Augusta, 1\",\n  \"postalCode\": \"1100-048\",\n  \"district\": \"Lisboa\",\n  \"municipality\": \"Lisboa\",\n  \"managerName\": \"Ana Marca\",\n  \"managerPhone\": \"912345678\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
