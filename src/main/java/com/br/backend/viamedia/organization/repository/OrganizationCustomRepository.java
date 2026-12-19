@@ -1,7 +1,9 @@
 package com.br.backend.viamedia.organization.repository;
 
 import com.br.backend.viamedia.organization.dto.AccountRequirementRowDto;
+import com.br.backend.viamedia.organization.dto.AgencyInstallerDto;
 import com.br.backend.viamedia.organization.dto.CompanyDto;
+import com.br.backend.viamedia.organization.dto.InstallerLookupDto;
 import com.br.backend.viamedia.organization.dto.OrganizationSummaryDto;
 import com.br.backend.viamedia.organization.enums.OrganizationType;
 
@@ -29,5 +31,9 @@ public interface OrganizationCustomRepository {
 	boolean existsCompanyEmail(String email);
 
 	List<AccountRequirementRowDto> findPendingRequirements(UUID organizationId);
+
+	List<AgencyInstallerDto> findAgencyInstallers(UUID agencyOrgId);
+
+	Optional<InstallerLookupDto> findInstallerByTaxNumber(UUID agencyOrgId, String taxNumber);
 
 }
