@@ -557,6 +557,41 @@ Só `AGENCY_ADMIN` e `AGENCY_USER`; a agência vem sempre da sessão. Uma marca 
 O utilizador da marca entra, mas `GET /api/v1/me` traz `approval: PENDING` até a Via Media validar (aviso de T-00.05).
 
 Collection: `Docs/postman/via-media-clientes-da-agencia.postman_collection.json`.
+### Instaladores da agência (T-02.06)
+
+Só `AGENCY_ADMIN` e `AGENCY_USER`; a agência vem sempre da sessão. O instalador nunca se regista sozinho; o pagamento
+dele é feito pela agência fora da plataforma (❓ P7, padrão).
+
+- `GET /api/v1/agency/installers`: `{ linked, invites }`: as empresas instaladoras que trabalham com a agência (com
+  `users`, os nomes das pessoas de cada uma), por ordem do nome, e os convites ainda por aceitar e dentro da validade.
+- `GET /api/v1/agency/installers/lookup?nif=`: `{ id, name, linked }` do instalador com este NIF; `404` se não
+  existe; NIF inválido dá `422` com `fields.nif`.
+- `POST /api/v1/agency/installers` (`{ "nif", "companyName", "name", "email", "phone" }`): exige a função
+  `INSTALLERS` no plano (senão `422`). Se o instalador já existe, basta o NIF: fica ligado também a esta agência
+  (`201` com `linked`; `409` se já estava; publica `InstallerLinkedEvent`). Senão cria o convite `INSTALLER` válido 7
+  dias (`201` com `invite` e `activationPath` = `/ativar/{token}`, que só aparece nesta resposta; publica
+  `InstallerInvitedEvent`). Ao aceitar em `POST /api/v1/account-invites/{token}/accept` (T-00.04) a empresa nasce
+  aprovada e ligada à agência.
+- `DELETE /api/v1/agency/installers/{id}`: remove a ligação (`204`); um instalador que não trabalha com a agência dá
+  `404`. A empresa instaladora e as outras ligações ficam.
+
+O e-mail com o link do convite ainda não é enviado (RNF-09): a agência partilha o `activationPath`.
+
+Collection: `Docs/postman/via-media-instaladores-da-agencia.postman_collection.json`.
+
+### Inventário potencial (T-02.07)
+
+Só `AGENCY_ADMIN` e `AGENCY_USER`. Só agregados de toda a rede: nunca matrículas, motoristas nem contas.
+
+- `GET /api/v1/inventory?district=&category=`: `[{ district, municipality, category, count }]`, os carros `ACTIVE`
+  de contas aprovadas por distrito, concelho e categoria (um carro conta em cada categoria que faz), ordenados por
+  distrito, concelho e categoria. Filtros opcionais: `district` (nome exato) e `category` (`STANDARD`, `GREEN`,
+  `PLUS`, `PREMIUM`; outro valor dá `400 invalid_request`).
+- `GET /api/v1/inventory/km-average`: `[{ district, municipality, category, km, participations }]`, os km somados das
+  participações com km registados (`campaign_vehicle_km_daily`), agrupados pelo distrito e concelho de origem do
+  carro e pela categoria da participação. A média por participação é `km / participations`.
+
+Collection: `Docs/postman/via-media-inventario-potencial.postman_collection.json` (dados: `inventario-potencial-dev.sql`).
 
 ### Limpeza RGPD (PA-12)
 

@@ -643,7 +643,7 @@ TVDE? *Padrão:* não exige.
 
 | Prioridade | Estado | Depende de |
 |---|---|---|
-| P1 | ⬜ | US-02.05 |
+| P1 | ✅ Feito (T-02.06) | US-02.05 |
 
 **Requisitos**
 - Pesquisa pelo NIF: se o instalador já existe (trabalha para outra agência), é só ligado; senão é criado.
@@ -1332,7 +1332,7 @@ concelhos? *Padrão:* vê a matrícula e os km.
 
 | Prioridade | Estado | Depende de |
 |---|---|---|
-| P3 | ⬜ | US-04.03 |
+| P3 | ✅ | US-04.03 |
 
 **Requisitos**
 - Contagem de carros `ACTIVE` de contas aprovadas por distrito, concelho e categoria; **nunca** matrículas.

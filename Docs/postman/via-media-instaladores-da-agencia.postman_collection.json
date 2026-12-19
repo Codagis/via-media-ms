@@ -1,0 +1,441 @@
+{
+  "info": {
+    "name": "Via Media · Instaladores da agência (T-02.06)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Lista, pesquisa pelo NIF, registo (ligar ou convidar) e remoção da ligação dos instaladores. Só para `AGENCY_ADMIN` e `AGENCY_USER`.\n\n**Como testar:**\n1. Corra `Docs/postman/instaladores-da-agencia-dev.sql` no Postgres de dev (troque o e-mail pelo da pessoa da agência): liga a função `INSTALLERS` ao plano e cria a Instaladora Postman (NIF 500000034).\n2. Na aba *Authorization* da collection, peça o token com essa pessoa.\n3. Ajuste `newNif` (um NIF válido sem instalador) e `newEmail` (um e-mail sem conta) e corra os pedidos por ordem.\n4. Para ativar o convite, use o `activationPath` guardado (`POST /api/v1/account-invites/{token}/accept`, collection «Convites»): a empresa nasce ligada a esta agência.\n5. Com o token de uma frota ou de um instalador, as rotas dão 403; sem a função no plano, «Ligar» e «Convidar» dão 422."
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "via-media-swagger",
+        "type": "string"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+        "type": "string"
+      },
+      {
+        "key": "useBrowser",
+        "value": false,
+        "type": "boolean"
+      },
+      {
+        "key": "challengeAlgorithm",
+        "value": "S256",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "openid",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      },
+      {
+        "key": "tokenName",
+        "value": "Via Media",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "newNif",
+      "value": "503504564"
+    },
+    {
+      "key": "newEmail",
+      "value": "instalador.novo@exemplo.pt"
+    },
+    {
+      "key": "installerId",
+      "value": ""
+    },
+    {
+      "key": "activationPath",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Instaladores da agência",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/installers",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "installers"
+          ]
+        },
+        "description": "`linked` (instaladores ligados, com os nomes das pessoas em `users`) e `invites` (convites por aceitar)."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('formato', () => pm.expect(pm.response.json()).to.have.keys('linked', 'invites'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pesquisar instalador que existe",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/installers/lookup?nif=500000034",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "installers",
+            "lookup"
+          ],
+          "query": [
+            {
+              "key": "nif",
+              "value": "500000034"
+            }
+          ]
+        },
+        "description": "A Instaladora Postman do `*-dev.sql`: `{ id, name, linked }`."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('installerId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pesquisar NIF sem instalador",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/installers/lookup?nif={{newNif}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "installers",
+            "lookup"
+          ],
+          "query": [
+            {
+              "key": "nif",
+              "value": "{{newNif}}"
+            }
+          ]
+        },
+        "description": "Nenhum instalador com este NIF: 404, mostrar o formulário do convite."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ligar um instalador que já existe",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/installers",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "installers"
+          ]
+        },
+        "description": "Só o NIF: fica ligado a esta agência (`linked`).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nif\": \"500000034\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "pm.test('ligado', () => pm.expect(pm.response.json().linked.id).to.eql(pm.collectionVariables.get('installerId')));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ligar outra vez o mesmo",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/installers",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "installers"
+          ]
+        },
+        "description": "Já trabalha com a agência: 409.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nif\": \"500000034\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409', () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Convidar um instalador novo",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/installers",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "installers"
+          ]
+        },
+        "description": "NIF sem instalador: cria o convite (`invite`) e devolve `activationPath` (`/ativar/{token}`), que só aparece aqui. Abrir `http://localhost:5173{{activationPath}}` no front ou usar `GET /api/v1/account-invites/{token}`.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nif\": \"{{newNif}}\",\n  \"companyName\": \"Vinis Exemplo\",\n  \"name\": \"Rui Instalador\",\n  \"email\": \"{{newEmail}}\",\n  \"phone\": \"912345678\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "pm.test('convite', () => pm.expect(pm.response.json().invite.nif).to.eql(pm.collectionVariables.get('newNif')));",
+              "pm.collectionVariables.set('activationPath', pm.response.json().activationPath);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Convidar outra vez o mesmo NIF",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/installers",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "installers"
+          ]
+        },
+        "description": "Convite por aceitar para este NIF: 422 com `fields.nif`.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nif\": \"{{newNif}}\",\n  \"companyName\": \"Vinis Exemplo\",\n  \"name\": \"Rui Instalador\",\n  \"email\": \"outro.{{newEmail}}\",\n  \"phone\": \"912345678\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422', () => pm.response.to.have.status(422));",
+              "pm.test('nif', () => pm.expect(pm.response.json().fields).to.have.property('nif'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Convidar sem dados",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/installers",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "installers"
+          ]
+        },
+        "description": "NIF novo sem nome da empresa, pessoa, e-mail e telefone: 422 com todos os campos.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nif\": \"506000001\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422', () => pm.response.to.have.status(422));",
+              "pm.test('campos', () => pm.expect(pm.response.json().fields).to.include.keys('companyName', 'name', 'email', 'phone'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Remover a ligação",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/installers/{{installerId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "installers",
+            "{{installerId}}"
+          ]
+        },
+        "description": "Desliga a Instaladora Postman desta agência: 204. Repetir dá 404."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('204', () => pm.response.to.have.status(204));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -908,7 +908,7 @@ marca até ser validada (hoje o `/me` traz `approval: PENDING` e o front mostra 
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| `AGENCY_ADMIN`, `AGENCY_USER` | `/agency/installers` · Web | P1 | ⬜ | T-00.04 |
+| `AGENCY_ADMIN`, `AGENCY_USER` | `/agency/installers` · Web | P1 | ✅ | T-00.04 |
 
 **Origem:** US-06.02, US-10.06
 
@@ -928,6 +928,14 @@ marca até ser validada (hoje o `/me` traz `approval: PENDING` e o front mostra 
 1. Dado um instalador ligado à agência A, quando a agência B o regista pelo NIF, então fica ligado às duas e cada
    uma só vê as próprias campanhas dele.
 
+**Estado do back-end:** feito (19/12/2026). `GET /api/v1/agency/installers` (ligados e convites por aceitar),
+`GET /api/v1/agency/installers/lookup?nif=`, `POST /api/v1/agency/installers` (liga o instalador que já existe ou cria
+o convite `INSTALLER` de 7 dias, aceite em `/api/v1/account-invites/{token}/accept`, que cria a empresa já ligada) e
+`DELETE /api/v1/agency/installers/{id}` (remove só a ligação). Exige a função `INSTALLERS` no plano. Sem migration
+(V3/V4 já têm `organization_installer` e `account_invite.agency_org_id`). Falta: enviar por e-mail o link do convite e
+avisar o instalador ligado quando a RNF-09 existir (os eventos já são publicados), cancelar e reenviar convites, e a
+vista do instalador só com as campanhas das agências que o registaram (T-06.x).
+
 ---
 
 ### T-02.07 · Inventário potencial
@@ -936,7 +944,7 @@ marca até ser validada (hoje o `/me` traz `approval: PENDING` e o front mostra 
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| `AGENCY_ADMIN`, `AGENCY_USER` | `/agency/inventory` · Web | P3 | ⬜ | T-05.02 |
+| `AGENCY_ADMIN`, `AGENCY_USER` | `/agency/inventory` · Web | P3 | ✅ | T-05.02 |
 
 **Origem:** US-14.03
 
@@ -944,6 +952,13 @@ marca até ser validada (hoje o `/me` traz `approval: PENDING` e o front mostra 
 - Mostra a contagem de carros `ACTIVE` de contas aprovadas por distrito, concelho e categoria.
 - Mostra os km históricos por zona.
 - **Nunca** mostra matrículas.
+
+**Estado do back-end:** `GET /api/v1/inventory?district=&category=` (carros `ACTIVE` de contas aprovadas por distrito,
+concelho e categoria; um carro conta em cada categoria) e `GET /api/v1/inventory/km-average` (km das participações com
+km registados, pela origem do carro e pela categoria; com `participations` para a média). Só `AGENCY_ADMIN` e
+`AGENCY_USER`, só agregados, sem matrículas. Sem migration (usa `vehicle`, `vehicle_category` e
+`campaign_vehicle_km_daily`). Os números dependem dos carros ficarem `ACTIVE` (T-05.02, ainda 🟡) e do registo de km
+pelo GPS do app (T-06.02).
 
 ---
 

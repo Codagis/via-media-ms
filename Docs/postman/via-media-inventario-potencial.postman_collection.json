@@ -1,0 +1,239 @@
+{
+	"info": {
+		"name": "Via Media · Inventário potencial (T-02.07)",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"description": "Contagem de carros `ACTIVE` de contas aprovadas por distrito, concelho e categoria, e km históricos por zona. Só agregados, nunca matrículas. Só para `AGENCY_ADMIN` e `AGENCY_USER`.\n\n**Como testar:**\n1. (Opcional) Corra `Docs/postman/inventario-potencial-dev.sql` no Postgres de dev: cria a «Frota Postman Inventário» aprovada com quatro carros no distrito «Postman».\n2. Na aba *Authorization* da collection, peça o token com uma pessoa da agência.\n3. Corra os pedidos por ordem. Com o token de uma frota ou de um instalador, as rotas dão 403; `category` fora da lista dá 400."
+	},
+	"auth": {
+		"type": "oauth2",
+		"oauth2": [
+			{
+				"key": "grant_type",
+				"value": "authorization_code_with_pkce",
+				"type": "string"
+			},
+			{
+				"key": "authUrl",
+				"value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+				"type": "string"
+			},
+			{
+				"key": "accessTokenUrl",
+				"value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+				"type": "string"
+			},
+			{
+				"key": "clientId",
+				"value": "via-media-swagger",
+				"type": "string"
+			},
+			{
+				"key": "redirect_uri",
+				"value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+				"type": "string"
+			},
+			{
+				"key": "useBrowser",
+				"value": false,
+				"type": "boolean"
+			},
+			{
+				"key": "challengeAlgorithm",
+				"value": "S256",
+				"type": "string"
+			},
+			{
+				"key": "scope",
+				"value": "openid",
+				"type": "string"
+			},
+			{
+				"key": "client_authentication",
+				"value": "body",
+				"type": "string"
+			},
+			{
+				"key": "addTokenTo",
+				"value": "header",
+				"type": "string"
+			},
+			{
+				"key": "tokenName",
+				"value": "Via Media",
+				"type": "string"
+			}
+		]
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8080"
+		},
+		{
+			"key": "keycloakUrl",
+			"value": "http://localhost:8180"
+		},
+		{
+			"key": "newNif",
+			"value": "503504564"
+		},
+		{
+			"key": "newEmail",
+			"value": "instalador.novo@exemplo.pt"
+		},
+		{
+			"key": "installerId",
+			"value": ""
+		},
+		{
+			"key": "activationPath",
+			"value": ""
+		}
+	],
+	"item": [
+		{
+			"name": "Inventário (tudo)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/inventory",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"inventory"
+					]
+				},
+				"description": "Lista `[{ district, municipality, category, count }]`, ordenada por distrito, concelho e categoria. Um carro conta em cada categoria que faz."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('200', () => pm.response.to.have.status(200));",
+							"pm.test('formato', () => pm.response.json().forEach((r) => pm.expect(r).to.have.keys('district', 'municipality', 'category', 'count')));",
+							"pm.test('sem matrículas', () => pm.expect(pm.response.text()).to.not.include('plate'));"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Inventário por distrito e categoria",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/inventory?district=Postman&category=STANDARD",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"inventory"
+					],
+					"query": [
+						{
+							"key": "district",
+							"value": "Postman"
+						},
+						{
+							"key": "category",
+							"value": "STANDARD"
+						}
+					]
+				},
+				"description": "Filtros opcionais: `district` (nome exato) e `category` (`STANDARD`, `GREEN`, `PLUS`, `PREMIUM`)."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('200', () => pm.response.to.have.status(200));",
+							"pm.test('só o filtro', () => pm.response.json().forEach((r) => { pm.expect(r.district).to.eql('Postman'); pm.expect(r.category).to.eql('STANDARD'); }));",
+							"pm.test('sem matrículas', () => pm.expect(pm.response.text()).to.not.include('plate'));"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Categoria inválida (400)",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/inventory?category=BLACK",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"inventory"
+					],
+					"query": [
+						{
+							"key": "category",
+							"value": "BLACK"
+						}
+					]
+				},
+				"description": "Categoria fora da lista: 400 `invalid_request`."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('400', () => pm.response.to.have.status(400));",
+							"pm.test('código', () => pm.expect(pm.response.json().code).to.eql('invalid_request'));"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Km históricos por zona",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/inventory/km-average",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"inventory",
+						"km-average"
+					]
+				},
+				"description": "Lista `[{ district, municipality, category, km, participations }]`: km somados das participações com km registados, pela origem do carro e pela categoria da participação. Média = `km / participations`."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('200', () => pm.response.to.have.status(200));",
+							"pm.test('formato', () => pm.response.json().forEach((r) => pm.expect(r).to.have.keys('district', 'municipality', 'category', 'km', 'participations')));",
+							"pm.test('sem matrículas', () => pm.expect(pm.response.text()).to.not.include('plate'));"
+						]
+					}
+				}
+			]
+		}
+	]
+}

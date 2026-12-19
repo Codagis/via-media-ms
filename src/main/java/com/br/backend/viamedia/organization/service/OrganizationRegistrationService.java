@@ -29,6 +29,7 @@ import java.util.UUID;
  * gravadas juntas. Diz também qual é a conta da própria Via Media, onde entra a equipa interna. O motorista
  * independente é a sua própria conta ({@code INDEPENDENT}, por validar), com o regime de IVA e os pagamentos diretos.
  * As marcas clientes de uma empresa de publicidade (T-02.05) nascem por validar e só essa agência as altera.
+ * Liga e desliga uma empresa instaladora que já existe a uma empresa de publicidade (T-02.06).
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -105,6 +106,26 @@ public class OrganizationRegistrationService {
 		brand.rename(client.name());
 		brand.changeContacts(client.email(), client.address(), client.manager());
 		organizations.saveAndFlush(brand);
+	}
+
+	@Transactional
+	public void linkInstaller(UUID installerOrgId, UUID agencyOrgId) {
+		Organization installer = organizations.findById(installerOrgId).orElseThrow(OrganizationRegistrationService::installerNotFound);
+		installer.serveAgency(agencyOrgId);
+		organizations.saveAndFlush(installer);
+	}
+
+	@Transactional
+	public void unlinkInstaller(UUID installerOrgId, UUID agencyOrgId) {
+		Organization installer = organizations.findById(installerOrgId)
+				.filter(found -> found.servedAgencies().contains(agencyOrgId))
+				.orElseThrow(OrganizationRegistrationService::installerNotFound);
+		installer.stopServingAgency(agencyOrgId);
+		organizations.saveAndFlush(installer);
+	}
+
+	private static ResourceNotFoundException installerNotFound() {
+		return new ResourceNotFoundException("Este instalador não trabalha com a sua empresa.");
 	}
 
 }
