@@ -967,7 +967,7 @@ pelo GPS do app (T-06.02).
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| `AGENCY_ADMIN`, `AGENCY_USER` | `/agency` (página inicial) · Web | P2 | ⬜ | T-02.03 |
+| `AGENCY_ADMIN`, `AGENCY_USER` | `/agency` (página inicial) · Web | P2 | ✅ | T-02.03 |
 
 **Origem:** US-14.01
 
@@ -975,6 +975,12 @@ pelo GPS do app (T-06.02).
 - Taxa de no-show e tempo médio para preencher as vagas.
 - Carros ativos e km totais.
 - Campanhas que precisam de atenção: vagas por preencher, carros sem resposta e incidentes.
+
+**Estado do back-end:** feito (20/12/2026): `GET /api/v1/agency/overview` com `noShowRate` (no-shows entre os carros
+que tinham de aparecer na instalação), `avgFillHours` (publicação → preenchida), `activeVehicles`, `kmTotal` (a zero
+sem a função Quilómetros, `kmTracking`) e `attention` (campanhas em curso com vagas por preencher, carros sem resposta
+ou incidentes abertos). Só as campanhas da agência da sessão. Sem migration. Os números reais dependem dos fluxos de
+confirmação, instalação e km (T-04.x, T-06.x).
 
 ---
 
