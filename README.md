@@ -593,6 +593,21 @@ Só `AGENCY_ADMIN` e `AGENCY_USER`. Só agregados de toda a rede: nunca matrícu
 
 Collection: `Docs/postman/via-media-inventario-potencial.postman_collection.json` (dados: `inventario-potencial-dev.sql`).
 
+### Painel geral da agência (T-02.08)
+
+`GET /api/v1/agency/overview`, só `AGENCY_ADMIN` e `AGENCY_USER`; conta só as campanhas da agência da sessão.
+
+- `noShowRate`: percentagem (uma casa) de carros `NO_SHOW` entre os que tinham de aparecer na instalação (os que
+  faltaram mais os instalados ou recusados por danos); `0` sem nenhum.
+- `avgFillHours`: média, em horas, de `published_at` a `filled_at` das campanhas preenchidas; `null` sem nenhuma.
+- `activeVehicles`: participações `ACTIVE`. `kmTotal`: soma de `km_total`, arredondada; a zero, com
+  `kmTracking=false`, sem a função `KM_TRACKING` no plano.
+- `attention`: campanhas `PUBLISHED`, `OPEN`, `FILLED`, `INSTALLING` ou `ACTIVE` com vagas por preencher
+  (`openSlots`), carros sem resposta à confirmação (`unanswered`, em `AWAITING_CONFIRMATION`) ou incidentes abertos
+  (`openIncidents`), por ordem da data de início. Cada uma traz `id`, `title`, `advertiserName`, `status` e `startsOn`.
+
+Collection: `Docs/postman/via-media-painel-geral-da-agencia.postman_collection.json`.
+
 ### Limpeza RGPD (PA-12)
 
 `DataRetentionJob` corre todos os dias às 03:30 (hora de Lisboa) e apaga, em lotes:

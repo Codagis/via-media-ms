@@ -1,8 +1,13 @@
 package com.br.backend.viamedia.campaign.repository;
 
+import com.br.backend.viamedia.campaign.dto.AgencyOverviewRowDto;
+import com.br.backend.viamedia.campaign.dto.AttentionCampaignDto;
 import com.br.backend.viamedia.campaign.dto.CampaignListFilter;
 import com.br.backend.viamedia.campaign.dto.CampaignSummaryDto;
 import com.br.backend.viamedia.campaign.dto.ContractRowDto;
+import com.br.backend.viamedia.campaign.enums.CampaignStatus;
+import com.br.backend.viamedia.campaign.enums.CampaignVehicleStatus;
+import com.br.backend.viamedia.campaign.enums.IncidentStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -17,6 +22,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Implementação em SQL nativo das consultas de {@link CampaignCustomRepository}.
@@ -131,6 +137,95 @@ public class CampaignRepositoryImpl implements CampaignCustomRepository {
 						.replace("_", caractereEscapeLike + "_"))
 				.map(escapado -> "%" + escapado + "%")
 				.orElse(null);
+	}
+
+	@Override
+	public AgencyOverviewRowDto findAgencyOverview(UUID agencyOrgId) {
+
+		String estadoFaltou = CampaignVehicleStatus.NO_SHOW.name();
+		String estadoRecusadoPorDanos = CampaignVehicleStatus.REJECTED_DAMAGE.name();
+		String estadoAtivo = CampaignVehicleStatus.ACTIVE.name();
+		int segundosPorHora = 3600;
+
+		MapSqlParameterSource params = new MapSqlParameterSource()
+				.addValue("agenciaId", agencyOrgId)
+				.addValue("estadoFaltou", estadoFaltou)
+				.addValue("estadoRecusadoPorDanos", estadoRecusadoPorDanos)
+				.addValue("estadoAtivo", estadoAtivo)
+				.addValue("segundosPorHora", segundosPorHora);
+
+		String sql = """
+				SELECT
+				    COUNT(cvh.id) FILTER (WHERE cvh.status = :estadoFaltou) noShows,
+				    COUNT(cvh.id) FILTER (WHERE cvh.installed_at IS NOT NULL OR cvh.status = :estadoRecusadoPorDanos) showedUp,
+				    COUNT(cvh.id) FILTER (WHERE cvh.status = :estadoAtivo) activeVehicles,
+				    COALESCE(SUM(cvh.km_total), 0) kmTotal,
+				    (
+				        SELECT AVG(EXTRACT(EPOCH FROM (cpr.filled_at - cpr.published_at)) / :segundosPorHora)
+				        FROM campaign cpr
+				        WHERE cpr.agency_org_id = :agenciaId
+				          AND cpr.published_at IS NOT NULL
+				          AND cpr.filled_at IS NOT NULL
+				    ) avgFillHours
+				FROM campaign cmp
+				LEFT JOIN campaign_vehicle cvh ON cvh.campaign_id = cmp.id
+				WHERE cmp.agency_org_id = :agenciaId
+				""";
+
+		return namedParameterJdbcTemplate.queryForObject(sql, params, new BeanPropertyRowMapper<>(AgencyOverviewRowDto.class));
+	}
+
+	@Override
+	public List<AttentionCampaignDto> findAttentionCampaigns(UUID agencyOrgId) {
+
+		List<String> campanhasEmCurso = Stream.of(CampaignStatus.PUBLISHED, CampaignStatus.OPEN, CampaignStatus.FILLED, CampaignStatus.INSTALLING,
+				CampaignStatus.ACTIVE).map(Enum::name).toList();
+		List<String> estadosQueOcupamVaga = Stream.of(CampaignVehicleStatus.RESERVED, CampaignVehicleStatus.AWAITING_CONFIRMATION,
+				CampaignVehicleStatus.CONFIRMED, CampaignVehicleStatus.FINAL_CONFIRMED, CampaignVehicleStatus.INSTALLED, CampaignVehicleStatus.ACTIVE,
+				CampaignVehicleStatus.INCIDENT).map(Enum::name).toList();
+		String estadoAguardaConfirmacao = CampaignVehicleStatus.AWAITING_CONFIRMATION.name();
+		String incidenteAberto = IncidentStatus.OPEN.name();
+		int nenhum = 0;
+
+		MapSqlParameterSource params = new MapSqlParameterSource()
+				.addValue("agenciaId", agencyOrgId)
+				.addValue("campanhasEmCurso", campanhasEmCurso)
+				.addValue("estadosQueOcupamVaga", estadosQueOcupamVaga)
+				.addValue("estadoAguardaConfirmacao", estadoAguardaConfirmacao)
+				.addValue("incidenteAberto", incidenteAberto)
+				.addValue("nenhum", nenhum);
+
+		String sql = """
+				SELECT att.*
+				FROM (
+				    SELECT
+				        cmp.id,
+				        cmp.title,
+				        cmp.advertiser_name advertiserName,
+				        cmp.status,
+				        cmp.starts_on startsOn,
+				        GREATEST(cmp.vehicles_required - COUNT(cvh.id) FILTER (WHERE cvh.status IN (:estadosQueOcupamVaga)), :nenhum) openSlots,
+				        COUNT(cvh.id) FILTER (WHERE cvh.status = :estadoAguardaConfirmacao) unanswered,
+				        (
+				            SELECT COUNT(*)
+				            FROM incident inc
+				            INNER JOIN campaign_vehicle cvi ON cvi.id = inc.campaign_vehicle_id
+				            WHERE cvi.campaign_id = cmp.id
+				              AND inc.status = :incidenteAberto
+				        ) openIncidents
+				    FROM campaign cmp
+				    LEFT JOIN campaign_vehicle cvh ON cvh.campaign_id = cmp.id
+				    WHERE cmp.agency_org_id = :agenciaId
+				      AND cmp.status IN (:campanhasEmCurso)
+				    GROUP BY cmp.id
+				) att
+				WHERE att.openSlots > :nenhum
+				   OR att.unanswered > :nenhum
+				   OR att.openIncidents > :nenhum
+				ORDER BY att.startsOn, att.title
+				""";
+
+		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(AttentionCampaignDto.class));
 	}
 
 }

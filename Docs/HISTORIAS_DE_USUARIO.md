@@ -1308,7 +1308,7 @@ concelhos? *Padrão:* vê a matrícula e os km.
 
 | Prioridade | Estado | Depende de |
 |---|---|---|
-| P2 | ⬜ | E07 a E11 |
+| P2 | ✅ | E07 a E11 |
 
 **Requisitos**
 - Taxa de no-show, tempo médio para preencher as vagas, carros ativos, km totais.

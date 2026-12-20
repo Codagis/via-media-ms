@@ -1,0 +1,128 @@
+{
+	"info": {
+		"name": "Via Media · Painel geral da agência (T-02.08)",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"description": "Números de todas as campanhas da agência da sessão e as campanhas que precisam de atenção. Só para `AGENCY_ADMIN` e `AGENCY_USER`.\n\n**Como testar:**\n1. Na aba *Authorization* da collection, peça o token com uma pessoa da agência.\n2. Corra o pedido. Sem a função Quilómetros (`KM_TRACKING`) no plano, `kmTotal` vem a 0 e `kmTracking` a `false`.\n3. Com o token de uma frota ou de um instalador, a rota dá 403."
+	},
+	"auth": {
+		"type": "oauth2",
+		"oauth2": [
+			{
+				"key": "grant_type",
+				"value": "authorization_code_with_pkce",
+				"type": "string"
+			},
+			{
+				"key": "authUrl",
+				"value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+				"type": "string"
+			},
+			{
+				"key": "accessTokenUrl",
+				"value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+				"type": "string"
+			},
+			{
+				"key": "clientId",
+				"value": "via-media-swagger",
+				"type": "string"
+			},
+			{
+				"key": "redirect_uri",
+				"value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+				"type": "string"
+			},
+			{
+				"key": "useBrowser",
+				"value": false,
+				"type": "boolean"
+			},
+			{
+				"key": "challengeAlgorithm",
+				"value": "S256",
+				"type": "string"
+			},
+			{
+				"key": "scope",
+				"value": "openid",
+				"type": "string"
+			},
+			{
+				"key": "client_authentication",
+				"value": "body",
+				"type": "string"
+			},
+			{
+				"key": "addTokenTo",
+				"value": "header",
+				"type": "string"
+			},
+			{
+				"key": "tokenName",
+				"value": "Via Media",
+				"type": "string"
+			}
+		]
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8080"
+		},
+		{
+			"key": "keycloakUrl",
+			"value": "http://localhost:8180"
+		},
+		{
+			"key": "newNif",
+			"value": "503504564"
+		},
+		{
+			"key": "newEmail",
+			"value": "instalador.novo@exemplo.pt"
+		},
+		{
+			"key": "installerId",
+			"value": ""
+		},
+		{
+			"key": "activationPath",
+			"value": ""
+		}
+	],
+	"item": [
+		{
+			"name": "Painel geral",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/agency/overview",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"agency",
+						"overview"
+					]
+				},
+				"description": "`{ noShowRate, avgFillHours, activeVehicles, kmTotal, kmTracking, attention }`; `attention` são as campanhas em curso com vagas por preencher, carros sem resposta ou incidentes abertos."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('200', () => pm.response.to.have.status(200));",
+							"pm.test('formato', () => pm.expect(pm.response.json()).to.have.keys('noShowRate', 'avgFillHours', 'activeVehicles', 'kmTotal', 'kmTracking', 'attention'));",
+							"pm.test('atenção', () => pm.response.json().attention.forEach((c) => pm.expect(c).to.include.keys('id', 'title', 'openSlots', 'unanswered', 'openIncidents')));"
+						]
+					}
+				}
+			]
+		}
+	]
+}
