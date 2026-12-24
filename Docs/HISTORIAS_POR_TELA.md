@@ -989,7 +989,7 @@ confirmação, instalação e km (T-04.x, T-06.x).
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| `AGENCY_ADMIN` | `/agency/payments/receive` · Web | P3 | 🟡 | T-02.05 |
+| `AGENCY_ADMIN` | `/agency/payments/receive` · Web | P3 | ✅ | T-02.05 |
 
 **Origem:** US-16.01 (lado da agência) (+ PA-08)
 
@@ -998,6 +998,13 @@ confirmação, instalação e km (T-04.x, T-06.x).
 - Permite indicar o valor e a data de cada pagamento esperado.
 - Mostra o estado: `PENDING`, `PAID` (com o comprovativo que a marca enviou) ou `OVERDUE`.
 - O dinheiro **não passa pela plataforma**: é só registo.
+
+**Estado do back-end:** feito (24/12/2026): ao publicar uma campanha para uma marca cliente nasce o pagamento
+`BRAND_TO_AGENCY` (valor 0 por indicar, data da instalação); a V24 cria-o nas campanhas já publicadas.
+`GET /api/v1/agency/payments` (`toReceive`, `toPlatform`, `campaigns`), `PUT /api/v1/agency/receivables/{id}` (valor e
+data, a marca é avisada) e `POST /api/v1/agency/receivables/{id}/mark-paid` (repetir não duplica), só `AGENCY_ADMIN`
+e só das campanhas da agência (o resto dá 404). Job diário passa a `OVERDUE` no dia seguinte à data (PA-08). Falta:
+lembretes à marca 3 dias antes e no dia, e o lado da marca com comprovativo (T-03.03); `direct` e `payDone` (T-02.10).
 
 ---
 

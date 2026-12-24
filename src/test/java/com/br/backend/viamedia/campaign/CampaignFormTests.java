@@ -220,6 +220,12 @@ class CampaignFormTests extends SecurityTestSupport {
 				.andExpect(jsonPath("$.detail").value("A campanha já foi publicada."));
 		Integer contracts = jdbc.queryForObject("SELECT count(*) FROM campaign_contract WHERE campaign_id = ?", Integer.class, campaignId);
 		assertThat(contracts).isEqualTo(1);
+		Map<String, Object> brandPayment = jdbc.queryForMap(
+				"SELECT from_org_id, to_org_id, amount, status, due_on FROM receivable WHERE campaign_id = ? AND leg = 'BRAND_TO_AGENCY'", campaignId);
+		assertThat(brandPayment.get("from_org_id")).isEqualTo(agency.advertiserId());
+		assertThat(brandPayment.get("to_org_id")).isEqualTo(agency.organizationId());
+		assertThat(brandPayment.get("amount").toString()).isEqualTo("0.00");
+		assertThat(brandPayment.get("status")).isEqualTo("PENDING");
 	}
 
 	@Test
