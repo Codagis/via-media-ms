@@ -1490,7 +1490,7 @@ de Portugal (banco central português). *Padrão:* o pacote "com pagamentos" esp
 
 | Prioridade | Estado | Depende de |
 |---|---|---|
-| P3 | 🟡 Modelo de dados feito | US-06.01 |
+| P3 | 🟡 Lado da agência feito (T-02.09); falta o lado da marca (T-03.03) | US-06.01 |
 
 **Requisitos**
 - **Só registado**: o dinheiro não passa pela plataforma.

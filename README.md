@@ -608,6 +608,26 @@ Collection: `Docs/postman/via-media-inventario-potencial.postman_collection.json
 
 Collection: `Docs/postman/via-media-painel-geral-da-agencia.postman_collection.json`.
 
+### Pagamentos a receber da marca (T-02.09)
+
+O dinheiro não passa pela plataforma: é só registo. Ao publicar uma campanha para uma marca cliente (agência que não é
+a própria marca), nasce um `receivable` `BRAND_TO_AGENCY` com valor 0 (por indicar) e a data da instalação. A
+migration `V24__brand_receivables.sql` cria-o nas campanhas já publicadas. Tudo só para `AGENCY_ADMIN` e só das
+campanhas da agência da sessão; um pagamento de outra conta responde 404.
+
+- `GET /api/v1/agency/payments`: `toReceive` (da marca à agência), `toPlatform` (da agência à Via Media), `direct`
+  (vazio, T-02.10) e `campaigns` (`receiveDone` quando tudo o que a marca deve está pago; `payDone` a `false` até à
+  T-02.10). Por pagar primeiro, depois por data.
+- `PUT /api/v1/agency/receivables/{id}` com `{ "amount": 1500.50, "dueOn": "2027-01-15" }`: valor (> 0) e data
+  combinados; o estado fica `PENDING`, ou `OVERDUE` se a data já passou; os utilizadores da marca são avisados. Já pago:
+  422.
+- `POST /api/v1/agency/receivables/{id}/mark-paid`: a agência confirma que recebeu (`PAID`, `paidAt`); repetir devolve o
+  mesmo; sem valor indicado: 422.
+- `ReceivableOverdueJob` (`via-media.receivables.overdue-cron`, por omissão 00:15 de Lisboa) passa a `OVERDUE` os
+  pagamentos com valor e por pagar cuja data já passou (PA-08). Desliga-se com `via-media.receivables.enabled=false`.
+
+Collection: `Docs/postman/via-media-pagamentos-a-receber-da-marca.postman_collection.json`.
+
 ### Limpeza RGPD (PA-12)
 
 `DataRetentionJob` corre todos os dias às 03:30 (hora de Lisboa) e apaga, em lotes:
