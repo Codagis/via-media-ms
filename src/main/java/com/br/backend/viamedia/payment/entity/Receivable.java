@@ -121,6 +121,27 @@ public class Receivable extends AuditableEntity {
 		this.paidAt = now();
 	}
 
+	public void agree(Money amount, LocalDate dueOn, LocalDate today) {
+		requireOpen();
+		DomainGuard.require(DomainGuard.notNull(amount, "O valor").amount().signum() > 0, "Indique um valor maior que zero.");
+		this.amount = amount;
+		this.dueOn = DomainGuard.notNull(dueOn, "A data de vencimento");
+		this.reminderSentAt = null;
+		this.dueNoticeSentAt = null;
+		ReceivableStatus next = ReceivableStatus.PENDING;
+		if (today.isAfter(dueOn)) {
+			next = ReceivableStatus.OVERDUE;
+		}
+		if (next != status) {
+			this.status = status.transitionTo(next);
+		}
+	}
+
+	public void confirmReceived() {
+		DomainGuard.require(amount.amount().signum() > 0, "Indique o valor e a data antes de marcar como recebido.");
+		confirmPaid(null);
+	}
+
 	public void markOverdue(LocalDate today) {
 		DomainGuard.require(today.isAfter(dueOn), "O valor ainda não venceu.");
 		this.status = status.transitionTo(ReceivableStatus.OVERDUE);

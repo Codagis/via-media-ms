@@ -989,7 +989,7 @@ confirmação, instalação e km (T-04.x, T-06.x).
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| `AGENCY_ADMIN` | `/agency/payments/receive` · Web | P3 | 🟡 | T-02.05 |
+| `AGENCY_ADMIN` | `/agency/payments/receive` · Web | P3 | ✅ | T-02.05 |
 
 **Origem:** US-16.01 (lado da agência) (+ PA-08)
 
@@ -998,6 +998,13 @@ confirmação, instalação e km (T-04.x, T-06.x).
 - Permite indicar o valor e a data de cada pagamento esperado.
 - Mostra o estado: `PENDING`, `PAID` (com o comprovativo que a marca enviou) ou `OVERDUE`.
 - O dinheiro **não passa pela plataforma**: é só registo.
+
+**Estado do back-end:** feito (24/12/2026): ao publicar uma campanha para uma marca cliente nasce o pagamento
+`BRAND_TO_AGENCY` (valor 0 por indicar, data da instalação); a V24 cria-o nas campanhas já publicadas.
+`GET /api/v1/agency/payments` (`toReceive`, `toPlatform`, `campaigns`), `PUT /api/v1/agency/receivables/{id}` (valor e
+data, a marca é avisada) e `POST /api/v1/agency/receivables/{id}/mark-paid` (repetir não duplica), só `AGENCY_ADMIN`
+e só das campanhas da agência (o resto dá 404). Job diário passa a `OVERDUE` no dia seguinte à data (PA-08). Falta:
+lembretes à marca 3 dias antes e no dia, e o lado da marca com comprovativo (T-03.03); `direct` e `payDone` (T-02.10).
 
 ---
 
@@ -1293,6 +1300,16 @@ reputação desce.
 
 **❓ P2 ⚖️ / P9** Em nome de quem é emitido o recibo? Há retenção de IRS? *Padrão:* em nome de quem paga, sem
 retenção; pedido nas datas fixas, com fotos atuais.
+
+**Estado do back-end:** em parte (24/12/2026). Feito: `GET /api/v1/payout-requests` (pedidos com carros, linha do
+tempo e documento), `GET …/eligibility` (próxima prestação calculada do plano da campanha: única ou uma por mês, PA-05;
+motivos quando não pode), `GET …/campaigns` e `POST /api/v1/payout-requests` (`campaignId`, `invoiceFileId`,
+`invoiceNumber`): frota com fatura-recibo +23%, independente com recibo verde (+23% salvo isento), sem retenção (❓
+P2/P9). Recusa sem carro instalado, campanha não ativa, sem IBAN validado ou prestação futura (422 com o motivo).
+Repetir com o mesmo ficheiro não duplica; recibo recusado (volta a `AWAITING_INVOICE`) reenvia-se no mesmo pedido.
+Avisa quem confere (agência ou Financeiro). Falta: as fotos atuais pela câmara (RNF-07, ainda só modelo), a instalação
+real que põe os carros em `INSTALLED` (T-07.02), as prestações da agência à Via Media (PA-05, T-02.10) e os
+comprovativos de pagamento recebidos, que dependem de T-08.09/T-02.10.
 
 ---
 
