@@ -628,6 +628,33 @@ campanhas da agência da sessão; um pagamento de outra conta responde 404.
 
 Collection: `Docs/postman/via-media-pagamentos-a-receber-da-marca.postman_collection.json`.
 
+### Pagamentos a receber das frotas e dos independentes (T-04.04)
+
+Só `FLEET_MANAGER` e `INDEPENDENT_DRIVER`; a conta vem da sessão e só vê os seus pedidos, carros e campanhas.
+
+- **Prestações (PA-05):** saem do plano da campanha e calculam-se na hora. Pagamento único: uma prestação, na
+  `payment_date`, pelo período da campanha. Mensal: uma por mês da campanha (`PricingService.months`), no dia
+  `payment_day` do mês seguinte (sem passar do último dia do mês). Valor por carro sem IVA: `amount_per_vehicle`
+  (único) ou `monthly_amount` (mensal). Frota: fatura-recibo com IVA a 23% e um só pedido para todos os carros.
+  Independente: recibo verde com 23%, ou sem IVA se `vat_regime = EXEMPT`. Sem retenção na fonte (❓ P2/P9).
+- **Carros que contam:** `INSTALLED`, `ACTIVE`, `REMOVED`, `COMPLETED` e `INCIDENT`.
+- `GET /api/v1/payout-requests`: os pedidos, com `lines`, `history`, `invoice` (`docType` `FREELANCE_RECEIPT` ou
+  `INVOICE_RECEIPT`) e `paidProofName`.
+- `GET /api/v1/payout-requests/eligibility`: por campanha com carros, a próxima prestação (`installment`,
+  `nextAllowedAt`, `estimatedAmount`, `vatAmount`, `lines`) e `eligible` com os `reasons`. Uma campanha concluída
+  sem nada por pedir sai da lista.
+- `GET /api/v1/payout-requests/campaigns`: as campanhas em que recebe (`receiveDone` quando pediu e recebeu tudo).
+- `POST /api/v1/payout-requests` com `{ "campaignId", "invoiceFileId", "invoiceNumber" }`: pede a próxima prestação
+  com o recibo já enviado (`POST /api/v1/files/uploads`). Recusa com `422` e o motivo: nenhum carro instalado,
+  campanha não ativa (tem de estar `ACTIVE`, `REMOVING` ou `COMPLETED`), IBAN por validar ou data ainda por chegar.
+  O mesmo `invoiceFileId` devolve o pedido já feito, sem duplicar. Se o recibo foi recusado (o pedido volta a
+  `AWAITING_INVOICE`), o novo recibo vai para o mesmo pedido. Avisa quem confere: a agência, quando é ela a pagar
+  (`/agency/payments/pay/{campaignId}`), ou o Financeiro da Via Media (`/admin/payments/pay/{campaignId}`).
+- IBAN: usa o IBAN validado da conta (`POST /api/v1/organizations/current/iban-requests`, T-01.05). Problemas de
+  pagamento: `POST /api/v1/payment-issues` (T-01.03).
+
+Collection: `Docs/postman/via-media-pagamentos-a-receber-participantes.postman_collection.json`.
+
 ### Limpeza RGPD (PA-12)
 
 `DataRetentionJob` corre todos os dias às 03:30 (hora de Lisboa) e apaga, em lotes:

@@ -1351,7 +1351,7 @@ concelhos? *Padrão:* vê a matrícula e os km.
 
 | Prioridade | Estado | Depende de |
 |---|---|---|
-| P1 | 🟡 Modelo de dados feito | US-10.04 |
+| P1 | 🟡 Prestações dos participantes calculadas do plano da campanha (T-04.04); faltam as da agência à Via Media (PA-05) | US-10.04 |
 
 **Requisitos**
 - Plano **único**: uma prestação com o valor da campanha inteira. Plano **mensal**: uma por mês, no dia fixo
@@ -1380,7 +1380,7 @@ concelhos? *Padrão:* vê a matrícula e os km.
 
 | Prioridade | Estado | Depende de |
 |---|---|---|
-| P1 | 🟡 Modelo de dados feito | US-15.01 |
+| P1 | 🟡 Lado de quem recebe feito (T-04.04); faltam as fotos (RNF-07) e o pagamento (T-08.09) | US-15.01 |
 
 **Requisitos**
 - Condições: ser frota ou independente; ter pelo menos um carro instalado na campanha; campanha ativa, em

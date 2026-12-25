@@ -1,0 +1,261 @@
+{
+	"info": {
+		"name": "Via Media · Pagamentos a receber das frotas e dos independentes (T-04.04)",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"description": "Prestações, pedidos de pagamento e recibos da frota ou do independente da sessão. Só `FLEET_MANAGER` e `INDEPENDENT_DRIVER`.\n\n**Como testar:**\n1. Prepare os dados com `Docs/postman/pagamentos-a-receber-participantes-dev.sql` (põe um carro da conta em `ACTIVE` numa campanha `ACTIVE` e valida o IBAN).\n2. Na aba *Authorization*, peça o token com a pessoa dessa conta.\n3. *Elegibilidade*: guarda o `campaignId` da primeira campanha elegível.\n4. Envie o recibo (PDF) com *Pedir link de envio*, envie o ficheiro para o `url` devolvido (com o `method` e os `headers` indicados) e corra *Pedir pagamento*. Repetir com o mesmo ficheiro devolve o mesmo pedido.\n5. *Pedidos* e *Campanhas* mostram o pedido em `INVOICE_UPLOADED`."
+	},
+	"auth": {
+		"type": "oauth2",
+		"oauth2": [
+			{
+				"key": "grant_type",
+				"value": "authorization_code_with_pkce",
+				"type": "string"
+			},
+			{
+				"key": "authUrl",
+				"value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+				"type": "string"
+			},
+			{
+				"key": "accessTokenUrl",
+				"value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+				"type": "string"
+			},
+			{
+				"key": "clientId",
+				"value": "via-media-swagger",
+				"type": "string"
+			},
+			{
+				"key": "redirect_uri",
+				"value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+				"type": "string"
+			},
+			{
+				"key": "useBrowser",
+				"value": false,
+				"type": "boolean"
+			},
+			{
+				"key": "challengeAlgorithm",
+				"value": "S256",
+				"type": "string"
+			},
+			{
+				"key": "scope",
+				"value": "openid",
+				"type": "string"
+			},
+			{
+				"key": "client_authentication",
+				"value": "body",
+				"type": "string"
+			},
+			{
+				"key": "addTokenTo",
+				"value": "header",
+				"type": "string"
+			},
+			{
+				"key": "tokenName",
+				"value": "Via Media",
+				"type": "string"
+			}
+		]
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8080"
+		},
+		{
+			"key": "keycloakUrl",
+			"value": "http://localhost:8180"
+		},
+		{
+			"key": "campaignId",
+			"value": ""
+		},
+		{
+			"key": "invoiceFileId",
+			"value": ""
+		}
+	],
+	"item": [
+		{
+			"name": "Elegibilidade",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/payout-requests/eligibility",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"payout-requests",
+						"eligibility"
+					]
+				},
+				"description": "Próxima prestação por campanha, com o valor sem IVA, o IVA e os motivos quando não pode pedir."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('200', () => pm.response.to.have.status(200));",
+							"const ok = pm.response.json().find(e => e.eligible);",
+							"if (ok) pm.collectionVariables.set('campaignId', ok.campaignId);"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Pedir link de envio",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/files/uploads",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"files",
+						"uploads"
+					]
+				},
+				"description": "Devolve o `fileId` e o link de envio. Envie o PDF para o link antes do pedido de pagamento.",
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"fileName\": \"recibo.pdf\",\n  \"contentType\": \"application/pdf\",\n  \"sizeBytes\": 12345\n}"
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('201', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+							"pm.collectionVariables.set('invoiceFileId', pm.response.json().fileId);"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Pedir pagamento",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/payout-requests",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"payout-requests"
+					]
+				},
+				"description": "422 com o motivo quando não pode pedir; 400 com `fields` sem os campos; 404 numa campanha que não é da conta.",
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"campaignId\": \"{{campaignId}}\",\n  \"invoiceFileId\": \"{{invoiceFileId}}\",\n  \"invoiceNumber\": \"FR 2026/123\"\n}"
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('200', () => pm.response.to.have.status(200));"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Pedidos",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/payout-requests",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"payout-requests"
+					]
+				},
+				"description": ""
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('200', () => pm.response.to.have.status(200));"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Campanhas",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/payout-requests/campaigns",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"payout-requests",
+						"campaigns"
+					]
+				},
+				"description": ""
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('200', () => pm.response.to.have.status(200));"
+						]
+					}
+				}
+			]
+		}
+	]
+}
