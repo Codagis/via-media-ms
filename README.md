@@ -615,9 +615,9 @@ a própria marca), nasce um `receivable` `BRAND_TO_AGENCY` com valor 0 (por indi
 migration `V24__brand_receivables.sql` cria-o nas campanhas já publicadas. Tudo só para `AGENCY_ADMIN` e só das
 campanhas da agência da sessão; um pagamento de outra conta responde 404.
 
-- `GET /api/v1/agency/payments`: `toReceive` (da marca à agência), `toPlatform` (da agência à Via Media), `direct`
-  (vazio, T-02.10) e `campaigns` (`receiveDone` quando tudo o que a marca deve está pago; `payDone` a `false` até à
-  T-02.10). Por pagar primeiro, depois por data.
+- `GET /api/v1/agency/payments`: `toReceive` (da marca à agência), `toPlatform` (da agência à Via Media), `direct`,
+  `planCharges` (os dois da T-02.10) e `campaigns` (`receiveDone` quando tudo o que a marca deve está pago; `payDone`
+  na T-02.10). Por pagar primeiro, depois por data.
 - `PUT /api/v1/agency/receivables/{id}` com `{ "amount": 1500.50, "dueOn": "2027-01-15" }`: valor (> 0) e data
   combinados; o estado fica `PENDING`, ou `OVERDUE` se a data já passou; os utilizadores da marca são avisados. Já pago:
   422.
@@ -654,6 +654,51 @@ Só `FLEET_MANAGER` e `INDEPENDENT_DRIVER`; a conta vem da sessão e só vê os 
   pagamento: `POST /api/v1/payment-issues` (T-01.03).
 
 Collection: `Docs/postman/via-media-pagamentos-a-receber-participantes.postman_collection.json`.
+
+### Pagamentos a pagar da agência (T-02.10)
+
+Só `AGENCY_ADMIN`; a agência vem da sessão e o que não é dela responde 404. Migration `V25__agency_payables.sql`
+(comprovativo e lembretes na fatura do plano, aviso de atraso no `receivable`).
+
+- **Prestações à Via Media (PA-05, pacote "com pagamentos", `payment_by = VIA_MEDIA`):** quando a campanha está
+  `ACTIVE`, `REMOVING` ou `COMPLETED` e já tem carros que contam, nasce um `receivable` `AGENCY_TO_PLATFORM` por
+  prestação, nas mesmas datas das prestações dos participantes (`InstallmentScheduleService`, o mesmo calendário da
+  T-04.04). Valor = soma do que os participantes recebem nessa prestação, com IVA (frota e independente normal +23%,
+  isento sem IVA).
+- **Faturas do plano (PA-06):** nas mesmas condições e datas, um `plan_charge` por prestação com o plano congelado na
+  campanha (`plan_name`, `plan_fee_per_vehicle`) × carros que contam × meses (1 no plano mensal; os meses da campanha
+  no pagamento único). Campanhas sem plano congelado não têm fatura.
+- `AgencyPayablesJob` (`via-media.agency-payables.cron`, por omissão 07:00 de Lisboa): gera o que falta (não repete) e
+  avisa o administrador da agência 2 dias antes, no dia e em atraso, uma vez cada. Desliga-se com
+  `via-media.agency-payables.enabled=false`.
+- `POST /api/v1/agency/platform-payments/{id}/mark-paid` com `{ "proofFileId" }`: a prestação fica logo `PAID` com o
+  comprovativo; os recibos `VIA_MEDIA` dos participantes dessa prestação ficam `fundsReceived` (prontos a pagar em
+  T-08.09), e os que forem pedidos depois já nascem assim. Avisa o Financeiro. Repetir devolve o mesmo.
+- `POST /api/v1/agency/plan-charges/{id}/mark-paid` com `{ "proofFileId" }`: fatura do plano paga. `planCharges` traz
+  `overdue` quando passou a data.
+- **Pacote "só plataforma" (`payment_by = AGENCY`):** `direct` lista, por campanha, cada titular (frota ou
+  independente) com nome, IBAN, carros, valor por prestação sem IVA, IVA, `nextPaymentOn` e o recibo por tratar
+  (`request`). Exceção à privacidade decidida a 24/12/2026: só nestas campanhas a agência vê o nome e o IBAN de quem
+  recebe, porque é ela que paga; nunca os contactos nem o nome dos motoristas de uma frota (`driverName` vem `null`).
+- `GET /api/v1/agency/receipts`: os recibos dessas campanhas, do mais recente para o mais antigo. A agência pode abrir
+  os ficheiros (`GET /api/v1/files/{id}`) e o participante abre o comprovativo do pagamento que recebeu
+  (`AgencyPaymentFileAccess`). Os recibos em ZIP por campanha já existem em
+  `GET /api/v1/campaigns/{id}/receipts/archive` (T-02.03).
+- `POST /api/v1/agency/payments/{id}/decision` com `{ "decision": "OK" | "PAY" | "REJECT", "note", "proofFileId" }`:
+  `OK` confere o valor e passa a `APPROVED`; `PAY` aceita, se faltar, e passa a `PAID` (comprovativo opcional);
+  `REJECT` (motivo obrigatório: 422 com `fields.note`) volta a `AWAITING_INVOICE` e o participante reenvia no mesmo
+  pedido. O participante é avisado em cada passo. Repetir a mesma decisão não muda nada.
+- `POST /api/v1/agency/payments/batch-paid` com `{ "ids": [...], "proofFileId" }`: recibos `APPROVED` e prestações à
+  Via Media de uma vez; comprovativo obrigatório se houver prestações à Via Media (422 com `fields.proofFileId`).
+  Devolve `{ "count" }`.
+- `GET /api/v1/agency/payment-file?ids=a,b`: SEPA XML `pain.001.001.03` (uma transferência por recibo `APPROVED`, a
+  partir do IBAN da agência). Só com a função `BATCH_PAYMENTS` no plano (422 sem ela) e com o IBAN da agência. Gerar
+  o ficheiro já conta como pago (`payment_batch` `PAID`). Os mesmos `ids` já pagos no mesmo lote devolvem o mesmo
+  ficheiro.
+- Repetir um pedido de dinheiro não duplica nada: cada operação vê o estado atual (já pago devolve o mesmo).
+
+Collection: `Docs/postman/via-media-pagamentos-a-pagar-agencia.postman_collection.json` (dados:
+`Docs/postman/pagamentos-a-pagar-agencia-dev.sql`).
 
 ### Limpeza RGPD (PA-12)
 

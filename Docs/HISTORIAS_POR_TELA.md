@@ -1004,7 +1004,8 @@ confirmação, instalação e km (T-04.x, T-06.x).
 `GET /api/v1/agency/payments` (`toReceive`, `toPlatform`, `campaigns`), `PUT /api/v1/agency/receivables/{id}` (valor e
 data, a marca é avisada) e `POST /api/v1/agency/receivables/{id}/mark-paid` (repetir não duplica), só `AGENCY_ADMIN`
 e só das campanhas da agência (o resto dá 404). Job diário passa a `OVERDUE` no dia seguinte à data (PA-08). Falta:
-lembretes à marca 3 dias antes e no dia, e o lado da marca com comprovativo (T-03.03); `direct` e `payDone` (T-02.10).
+lembretes à marca 3 dias antes e no dia, e o lado da marca com comprovativo (T-03.03). `direct` e `payDone`: feitos
+na T-02.10.
 
 ---
 
@@ -1014,7 +1015,7 @@ lembretes à marca 3 dias antes e no dia, e o lado da marca com comprovativo (T-
 
 | Quem usa | Rota / canal | Prioridade | Back-end | Depende de |
 |---|---|---|---|---|
-| `AGENCY_ADMIN` | `/agency/payments/pay` · Web | P1 | 🟡 | T-04.04, PA-05, PA-06 |
+| `AGENCY_ADMIN` | `/agency/payments/pay` · Web | P1 | ✅ | T-04.04, PA-05, PA-06 |
 
 **Origem:** US-16.02, US-16.03 (lado da agência), US-15.03 e US-15.05 (pacote "só plataforma"), US-15.06
 
@@ -1033,6 +1034,21 @@ lembretes à marca 3 dias antes e no dia, e o lado da marca com comprovativo (T-
 **Critérios de aceitação**
 1. Dado a baixa de uma prestação pela agência, então as prestações correspondentes dos participantes ficam
    "prontas a pagar" em T-08.09.
+
+**Estado do back-end:** feito (24/12/2026, sobre T-02.09 e T-04.04, ainda por juntar à `master`). V25. Job diário
+(`AgencyPayablesJob`): nas campanhas `ACTIVE`/`REMOVING`/`COMPLETED` com carros, gera as prestações à Via Media
+(pacote "com pagamentos": soma dos participantes com IVA, PA-05) e as faturas do plano (preço congelado × carros ×
+meses, PA-06), nas datas das prestações dos participantes, e avisa 2 dias antes, no dia e em atraso. `GET
+/api/v1/agency/payments` passa a trazer `direct`, `planCharges` e `payDone`. Baixa com comprovativo:
+`POST …/platform-payments/{id}/mark-paid` (os recibos dessa prestação ficam `fundsReceived`, prontos a pagar em
+T-08.09) e `POST …/plan-charges/{id}/mark-paid`. Pacote "só plataforma": `GET …/receipts`,
+`POST …/payments/{id}/decision` (`OK`, `PAY`, `REJECT` com motivo), `POST …/payments/batch-paid` e
+`GET …/payment-file` (SEPA `pain.001.001.03`, só com "Pagamentos em lote"; gerar conta como pago). Só `AGENCY_ADMIN`;
+o que não é da agência dá 404. Exceção de privacidade decidida: nestas campanhas a agência vê o nome e o IBAN de quem
+recebe, nunca contactos nem os motoristas da frota. Recibos em ZIP: o do painel (T-02.03). Falta: abrir a conversa em
+Problemas ao recusar um recibo (T-01.03 só aceita recibos `REJECTED`, e a recusa da T-04.04 volta a
+`AWAITING_INVOICE`); o lado da Via Media (T-08.08, T-08.09); `Idempotency-Key` guardado (a repetição é segura pelo
+estado, como nos outros pagamentos).
 
 ---
 
@@ -1308,8 +1324,9 @@ motivos quando não pode), `GET …/campaigns` e `POST /api/v1/payout-requests` 
 P2/P9). Recusa sem carro instalado, campanha não ativa, sem IBAN validado ou prestação futura (422 com o motivo).
 Repetir com o mesmo ficheiro não duplica; recibo recusado (volta a `AWAITING_INVOICE`) reenvia-se no mesmo pedido.
 Avisa quem confere (agência ou Financeiro). Falta: as fotos atuais pela câmara (RNF-07, ainda só modelo), a instalação
-real que põe os carros em `INSTALLED` (T-07.02), as prestações da agência à Via Media (PA-05, T-02.10) e os
-comprovativos de pagamento recebidos, que dependem de T-08.09/T-02.10.
+real que põe os carros em `INSTALLED` (T-07.02) e os comprovativos dos pagamentos da Via Media (T-08.09). Feito na
+T-02.10: as prestações da agência à Via Media (PA-05) e o comprovativo do pagamento feito pela agência, que o
+participante já consegue abrir.
 
 ---
 

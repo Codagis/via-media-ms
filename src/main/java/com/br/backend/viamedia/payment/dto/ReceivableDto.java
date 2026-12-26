@@ -2,6 +2,7 @@ package com.br.backend.viamedia.payment.dto;
 
 import com.br.backend.viamedia.payment.enums.ReceivableLeg;
 import com.br.backend.viamedia.payment.enums.ReceivableStatus;
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
 
 import java.math.BigDecimal;
@@ -55,5 +56,11 @@ public class ReceivableDto {
 	private Instant reminderSentAt;
 
 	private Instant dueNoticeSentAt;
+
+	@JsonIgnore
+	private UUID fromOrgId;
+
+	@JsonIgnore
+	private Instant overdueNoticeSentAt;
 
 }

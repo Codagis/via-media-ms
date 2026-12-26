@@ -70,7 +70,9 @@
 - **Auditoria:** toda criação, alteração e remoção fica registada automaticamente com quem, quando e o
   pedido (✅ já feito).
 - **Privacidade entre partes:** a agência **nunca** vê nome nem contacto do motorista; a marca **não vê**
-  frotas, motoristas nem valores dos participantes.
+  frotas, motoristas nem valores dos participantes. Exceção (decidida a 24/12/2026, T-02.10): nas campanhas pagas pela
+  agência (pacote "só plataforma"), a agência vê o nome e o IBAN de quem recebe (frota ou independente) e o recibo que
+  lhe foi emitido, porque é ela que paga; nunca os contactos nem o nome dos motoristas de uma frota.
 - **Dinheiro:** valores em euro, sem IVA salvo indicação; operações de dinheiro e reservas aceitam o
   cabeçalho `Idempotency-Key` (repetir o mesmo pedido não duplica a operação).
 - **Estados:** toda mudança de estado segue as transições permitidas; transições inválidas são recusadas.
@@ -1351,7 +1353,7 @@ concelhos? *Padrão:* vê a matrícula e os km.
 
 | Prioridade | Estado | Depende de |
 |---|---|---|
-| P1 | 🟡 Prestações dos participantes calculadas do plano da campanha (T-04.04); faltam as da agência à Via Media (PA-05) | US-10.04 |
+| P1 | ✅ Prestações dos participantes calculadas do plano da campanha (T-04.04) e as da agência à Via Media geradas quando a campanha fica ativa (PA-05, T-02.10) | US-10.04 |
 
 **Requisitos**
 - Plano **único**: uma prestação com o valor da campanha inteira. Plano **mensal**: uma por mês, no dia fixo
@@ -1405,7 +1407,7 @@ da campanha (protótipo)? Precisa de **fotos atuais**? *Padrão:* datas fixas, c
 
 | Prioridade | Estado | Depende de |
 |---|---|---|
-| P1 | ⬜ | US-15.02 |
+| P1 | 🟡 Lado da agência no pacote "só plataforma" feito (T-02.10); falta o Financeiro (T-08.09) e abrir a conversa em Problemas ao recusar | US-15.02 |
 
 **Requisitos**
 - Conferir: NIF do emissor, NIF de quem paga, valor, IVA conforme o regime, fotos atuais.
@@ -1439,7 +1441,7 @@ de Portugal (banco central português). *Padrão:* o pacote "com pagamentos" esp
 
 | Prioridade | Estado | Depende de |
 |---|---|---|
-| P1 | 🟡 Modelo de dados feito | US-15.04 |
+| P1 | 🟡 SEPA XML dos pagamentos diretos da agência feito (T-02.10); falta o lote da Via Media com CSV e comprovativo (T-08.09) | US-15.04 |
 
 **Requisitos**
 - Seleciona os pagamentos prontos e gera o **SEPA XML** (`pain.001.001.03`) e um CSV (separador `;`,
@@ -1504,7 +1506,7 @@ de Portugal (banco central português). *Padrão:* o pacote "com pagamentos" esp
 
 | Prioridade | Estado | Depende de |
 |---|---|---|
-| P1 | 🟡 Modelo de dados feito | US-15.01 |
+| P1 | 🟡 Lado da agência feito (T-02.10): prestações, baixa com comprovativo, lembretes e atraso; falta o lado da Via Media (T-08.08) | US-15.01 |
 
 **Requisitos**
 - Valor de cada prestação = soma do que os participantes vão receber, com IVA.
@@ -1521,7 +1523,7 @@ de Portugal (banco central português). *Padrão:* o pacote "com pagamentos" esp
 
 | Prioridade | Estado | Depende de |
 |---|---|---|
-| P1 | 🟡 Modelo de dados feito | US-10.04, E17 |
+| P1 | 🟡 Faturas geradas e baixa da agência com comprovativo (T-02.10, PA-06); falta o lado da Via Media (T-08.08) | US-10.04, E17 |
 
 **Requisitos**
 - Começa quando a campanha fica **ativa**, nas **mesmas datas** das prestações aos participantes.

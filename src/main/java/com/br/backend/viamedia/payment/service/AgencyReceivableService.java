@@ -11,6 +11,7 @@ import com.br.backend.viamedia.payment.dto.ReceivableDto;
 import com.br.backend.viamedia.payment.entity.Receivable;
 import com.br.backend.viamedia.payment.enums.ReceivableLeg;
 import com.br.backend.viamedia.payment.repository.ReceivableRepository;
+import com.br.backend.viamedia.plan.service.PlanChargeService;
 import com.br.backend.viamedia.security.authentication.AuthenticatedUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -46,6 +47,10 @@ public class AgencyReceivableService {
 
 	private final NotificationService notifications;
 
+	private final AgencyDirectPaymentService directPayments;
+
+	private final PlanChargeService planCharges;
+
 	@Transactional
 	public void openBrandPayment(UUID campaignId, UUID agencyOrgId, UUID advertiserOrgId, Iban agencyIban, LocalDate dueOn) {
 		receivables.save(new Receivable(campaignId, ReceivableLeg.BRAND_TO_AGENCY, null, advertiserOrgId, agencyOrgId, agencyIban, Money.ZERO, dueOn));
@@ -57,7 +62,8 @@ public class AgencyReceivableService {
 		return new AgencyPaymentsDto(
 				receivables.findForAgency(agencyId, ReceivableLeg.BRAND_TO_AGENCY),
 				receivables.findForAgency(agencyId, ReceivableLeg.AGENCY_TO_PLATFORM),
-				List.of(),
+				directPayments.direct(agencyId),
+				planCharges.forAgency(agencyId),
 				receivables.findPaymentCampaigns(agencyId));
 	}
 

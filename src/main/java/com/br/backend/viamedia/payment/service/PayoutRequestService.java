@@ -3,7 +3,6 @@ package com.br.backend.viamedia.payment.service;
 import com.br.backend.viamedia.campaign.enums.CampaignStatus;
 import com.br.backend.viamedia.campaign.enums.PaymentPlanKind;
 import com.br.backend.viamedia.campaign.enums.PaymentResponsibility;
-import com.br.backend.viamedia.campaign.service.PricingService;
 import com.br.backend.viamedia.commons.exception.DomainRuleViolationException;
 import com.br.backend.viamedia.commons.exception.ResourceNotFoundException;
 import com.br.backend.viamedia.commons.vo.DateRange;
@@ -29,6 +28,7 @@ import com.br.backend.viamedia.payment.entity.PayoutRequest;
 import com.br.backend.viamedia.payment.enums.FiscalDocumentType;
 import com.br.backend.viamedia.payment.enums.PayoutStatus;
 import com.br.backend.viamedia.payment.repository.PayoutRequestRepository;
+import com.br.backend.viamedia.payment.repository.ReceivableRepository;
 import com.br.backend.viamedia.payment.vo.FiscalDocument;
 import com.br.backend.viamedia.payment.vo.PayoutAmount;
 import com.br.backend.viamedia.payment.vo.StatusActor;
@@ -79,7 +79,9 @@ public class PayoutRequestService {
 
 	private final PayoutRequestRepository payouts;
 
-	private final PricingService pricing;
+	private final InstallmentScheduleService schedule;
+
+	private final ReceivableRepository receivables;
 
 	private final FileConfirmationService files;
 
@@ -175,7 +177,7 @@ public class PayoutRequestService {
 		}
 		PayoutRequest payout = new PayoutRequest(context.beneficiary().getId(), campaign.getCampaignId(), (short) installment,
 				period(campaign, installment), eligibility.nextAllowedAt(), amount, campaign.getPaymentBy(), payerOrgId);
-		if (campaign.getPaymentBy() == PaymentResponsibility.AGENCY) {
+		if (campaign.getPaymentBy() == PaymentResponsibility.AGENCY || receivables.isPlatformInstallmentPaid(campaign.getCampaignId(), installment)) {
 			payout.markFundsReceived();
 		}
 		eligibility.lines().forEach(line -> payout.addLine(line.getCampaignVehicleId(), LicensePlate.of(line.getPlate()), Money.euros(line.getAmount())));
@@ -240,16 +242,8 @@ public class PayoutRequestService {
 	}
 
 	private List<LocalDate> installmentDates(PayoutCampaignRowDto campaign) {
-		if (campaign.getPaymentPlanKind() == PaymentPlanKind.SINGLE) {
-			return List.of(campaign.getPaymentDate());
-		}
-		int months = pricing.months(new DateRange(campaign.getStartsOn(), campaign.getEndsOn()));
-		return IntStream.rangeClosed(1, months)
-				.mapToObj(offset -> {
-					LocalDate month = campaign.getStartsOn().withDayOfMonth(1).plusMonths(offset);
-					return month.withDayOfMonth(Math.min(campaign.getPaymentDay(), month.lengthOfMonth()));
-				})
-				.toList();
+		return schedule.dates(campaign.getPaymentPlanKind(), campaign.getPaymentDate(), campaign.getPaymentDay(), campaign.getStartsOn(),
+				campaign.getEndsOn());
 	}
 
 	private static DateRange period(PayoutCampaignRowDto campaign, int installment) {
