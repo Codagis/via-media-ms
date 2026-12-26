@@ -80,6 +80,15 @@ via-media:
     # Cartão de Cidadão e documento do gerente, contados do encerramento da conta (nas contas ativas ficam).
     identity-documents: 365d
     batch-size: 500
+  receivables:
+    # Pagamentos entre empresas (PA-08): passam a em atraso no dia seguinte à data, todos os dias às 00:15 (Lisboa).
+    enabled: ${RECEIVABLES_JOB_ENABLED:true}
+    overdue-cron: ${RECEIVABLES_OVERDUE_CRON:0 15 0 * * *}
+  agency-payables:
+    # Pagamentos da agência (PA-05, PA-06): prestações à Via Media e faturas do plano das campanhas ativas, e lembretes,
+    # todos os dias às 07:00 (Lisboa), depois da passagem a em atraso.
+    enabled: ${AGENCY_PAYABLES_JOB_ENABLED:true}
+    cron: ${AGENCY_PAYABLES_CRON:0 0 7 * * *}
   legal:
     # Versões em vigor dos termos de uso e da política de privacidade (gravadas em cada aceite).
     terms-version: ${LEGAL_TERMS_VERSION:2026-12}

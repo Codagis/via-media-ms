@@ -98,6 +98,9 @@ public class Receivable extends AuditableEntity {
 	@Column(name = "due_notice_sent_at")
 	private Instant dueNoticeSentAt;
 
+	@Column(name = "overdue_notice_sent_at")
+	private Instant overdueNoticeSentAt;
+
 	public Receivable(UUID campaignId, ReceivableLeg leg, Short installment, UUID fromOrgId, UUID toOrgId, Iban toIban, Money amount, LocalDate dueOn) {
 		this.campaignId = DomainGuard.notNull(campaignId, "A campanha");
 		this.leg = DomainGuard.notNull(leg, "A perna do pagamento");
@@ -121,6 +124,34 @@ public class Receivable extends AuditableEntity {
 		this.paidAt = now();
 	}
 
+	public void agree(Money amount, LocalDate dueOn, LocalDate today) {
+		requireOpen();
+		DomainGuard.require(DomainGuard.notNull(amount, "O valor").amount().signum() > 0, "Indique um valor maior que zero.");
+		this.amount = amount;
+		this.dueOn = DomainGuard.notNull(dueOn, "A data de vencimento");
+		this.reminderSentAt = null;
+		this.dueNoticeSentAt = null;
+		ReceivableStatus next = ReceivableStatus.PENDING;
+		if (today.isAfter(dueOn)) {
+			next = ReceivableStatus.OVERDUE;
+		}
+		if (next != status) {
+			this.status = status.transitionTo(next);
+		}
+	}
+
+	public void payToPlatform(FileReference proof) {
+		DomainGuard.require(leg == ReceivableLeg.AGENCY_TO_PLATFORM, "Só as prestações à Via Media recebem baixa da agência.");
+		DomainGuard.notNull(proof, "O comprovativo");
+		declarePaid(proof);
+		confirmPaid(proof);
+	}
+
+	public void confirmReceived() {
+		DomainGuard.require(amount.amount().signum() > 0, "Indique o valor e a data antes de marcar como recebido.");
+		confirmPaid(null);
+	}
+
 	public void markOverdue(LocalDate today) {
 		DomainGuard.require(today.isAfter(dueOn), "O valor ainda não venceu.");
 		this.status = status.transitionTo(ReceivableStatus.OVERDUE);
@@ -136,6 +167,10 @@ public class Receivable extends AuditableEntity {
 
 	public void markDueNoticeSent() {
 		this.dueNoticeSentAt = now();
+	}
+
+	public void markOverdueNoticeSent() {
+		this.overdueNoticeSentAt = now();
 	}
 
 	public boolean isPaid() {

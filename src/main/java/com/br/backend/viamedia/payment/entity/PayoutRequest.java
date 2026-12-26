@@ -171,7 +171,7 @@ public class PayoutRequest extends AuditableEntity {
 	}
 
 	public void validateInvoice(StatusActor actor) {
-		DomainGuard.require(invoice.matches(amount.base()), "O valor do documento fiscal não corresponde ao recibo.");
+		DomainGuard.require(invoice.matches(amount.base().plus(amount.vat())), "O valor do documento fiscal não corresponde ao recibo.");
 		moveTo(PayoutStatus.INVOICE_VALID, actor, null);
 	}
 

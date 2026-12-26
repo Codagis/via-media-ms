@@ -50,6 +50,7 @@ import com.br.backend.viamedia.organization.enums.OrganizationType;
 import com.br.backend.viamedia.organization.enums.ServicePackage;
 import com.br.backend.viamedia.organization.repository.OrganizationRepository;
 import com.br.backend.viamedia.organization.vo.InstallDefaults;
+import com.br.backend.viamedia.payment.service.AgencyReceivableService;
 import com.br.backend.viamedia.plan.entity.ServicePlan;
 import com.br.backend.viamedia.plan.enums.PlanFeature;
 import com.br.backend.viamedia.plan.repository.ServicePlanRepository;
@@ -118,6 +119,8 @@ public class CampaignService {
 
 	private final FileConfirmationService files;
 
+	private final AgencyReceivableService receivables;
+
 	private final TransactionTemplate transactions;
 
 	private final JsonMapper json;
@@ -183,6 +186,10 @@ public class CampaignService {
 			campaigns.saveAndFlush(campaign);
 			String terms = json.writeValueAsString(terms(campaign, agency));
 			contracts.saveAndFlush(new CampaignContract(campaign.getId(), FIRST_CONTRACT_VERSION, terms, Sha256Digest.digestOf(terms)));
+			Optional.ofNullable(campaign.getAdvertiser().organizationId())
+					.filter(advertiserId -> !agency.isDirectBrand())
+					.ifPresent(advertiserId -> receivables.openBrandPayment(campaign.getId(), agency.getId(), advertiserId, agency.getIban(),
+							campaign.getInstallation().date()));
 		});
 		return detail(principal, campaignId);
 	}

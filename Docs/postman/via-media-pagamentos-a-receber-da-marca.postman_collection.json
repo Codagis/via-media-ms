@@ -1,0 +1,190 @@
+{
+	"info": {
+		"name": "Via Media · Pagamentos a receber da marca (T-02.09)",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"description": "Pagamentos que as marcas devem à agência da sessão (só registo: o dinheiro não passa pela plataforma). Só `AGENCY_ADMIN`.\n\n**Como testar:**\n1. Na aba *Authorization* da collection, peça o token com o administrador de uma agência que tenha uma campanha publicada para uma marca cliente.\n2. Corra *Listar pagamentos*: o teste guarda em `receivableId` o primeiro de `toReceive` (valor 0, por indicar).\n3. Corra *Indicar valor e data* e depois *Marcar como recebido* (repetir devolve o mesmo).\n4. Com o id de um pagamento de outra agência dá 404; com um `AGENCY_USER` dá 403."
+	},
+	"auth": {
+		"type": "oauth2",
+		"oauth2": [
+			{
+				"key": "grant_type",
+				"value": "authorization_code_with_pkce",
+				"type": "string"
+			},
+			{
+				"key": "authUrl",
+				"value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+				"type": "string"
+			},
+			{
+				"key": "accessTokenUrl",
+				"value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+				"type": "string"
+			},
+			{
+				"key": "clientId",
+				"value": "via-media-swagger",
+				"type": "string"
+			},
+			{
+				"key": "redirect_uri",
+				"value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+				"type": "string"
+			},
+			{
+				"key": "useBrowser",
+				"value": false,
+				"type": "boolean"
+			},
+			{
+				"key": "challengeAlgorithm",
+				"value": "S256",
+				"type": "string"
+			},
+			{
+				"key": "scope",
+				"value": "openid",
+				"type": "string"
+			},
+			{
+				"key": "client_authentication",
+				"value": "body",
+				"type": "string"
+			},
+			{
+				"key": "addTokenTo",
+				"value": "header",
+				"type": "string"
+			},
+			{
+				"key": "tokenName",
+				"value": "Via Media",
+				"type": "string"
+			}
+		]
+	},
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://localhost:8080"
+		},
+		{
+			"key": "keycloakUrl",
+			"value": "http://localhost:8180"
+		},
+		{
+			"key": "receivableId",
+			"value": ""
+		}
+	],
+	"item": [
+		{
+			"name": "Listar pagamentos",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/agency/payments",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"agency",
+						"payments"
+					]
+				},
+				"description": "Devolve `toReceive`, `toPlatform`, `direct` (vazio) e `campaigns`."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('200', () => pm.response.to.have.status(200));",
+							"const first = pm.response.json().toReceive[0];",
+							"if (first) pm.collectionVariables.set('receivableId', first.id);"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Indicar valor e data",
+			"request": {
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/agency/receivables/{{receivableId}}",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"agency",
+						"receivables",
+						"{{receivableId}}"
+					]
+				},
+				"description": "Valor maior que zero e data. Data já passada: fica `OVERDUE`. Sem campos: 400 com `fields`. Já pago: 422.",
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"amount\": 1500.5,\n  \"dueOn\": \"2027-01-15\"\n}"
+				}
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('200', () => pm.response.to.have.status(200));"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Marcar como recebido",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"url": {
+					"raw": "{{baseUrl}}/api/v1/agency/receivables/{{receivableId}}/mark-paid",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"api",
+						"v1",
+						"agency",
+						"receivables",
+						"{{receivableId}}",
+						"mark-paid"
+					]
+				},
+				"description": "Sem valor indicado: 422. Repetir devolve o mesmo pagamento."
+			},
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('200 e PAID', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('PAID'); });"
+						]
+					}
+				}
+			]
+		}
+	]
+}

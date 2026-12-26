@@ -11,6 +11,10 @@ via-media:
     enabled: false
   retention:
     enabled: false
+  receivables:
+    enabled: false
+  agency-payables:
+    enabled: false
   rate-limit:
     signups: 1000
     funnel-events: 1000

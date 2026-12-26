@@ -1,0 +1,499 @@
+{
+  "info": {
+    "name": "Via Media · Pagamentos a pagar da agência (T-02.10)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "O que a agência paga: prestações à Via Media, faturas do plano e, nas campanhas pagas pela agência (pacote \"só plataforma\"), os recibos dos participantes. Só `AGENCY_ADMIN`.\n\n**Como testar:**\n1. Prepare um participante com carro ativo numa campanha da agência com `Docs/postman/pagamentos-a-receber-participantes-dev.sql` e depois corra `Docs/postman/pagamentos-a-pagar-agencia-dev.sql` (plano, IBAN e plano congelado na campanha).\n2. As prestações à Via Media e as faturas do plano nascem no job diário (07:00). Para não esperar, arranque a API com `AGENCY_PAYABLES_CRON=0 * * * * *` (corre a cada minuto) e volte a pô-lo como estava no fim.\n3. Na aba *Authorization*, peça o token com o administrador da agência e corra *Pagamentos*.\n4. *Pedir link de envio do comprovativo*, envie o PDF para o `url` devolvido e corra as baixas.\n5. Pacote \"só plataforma\": passo 3 do SQL (campanha paga pela agência); o participante pede o pagamento (collection T-04.04) e a agência recusa, aceita e paga (SEPA ou baixa em lote)."
+  },
+  "auth": {
+    "type": "oauth2",
+    "oauth2": [
+      {
+        "key": "grant_type",
+        "value": "authorization_code_with_pkce",
+        "type": "string"
+      },
+      {
+        "key": "authUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/auth",
+        "type": "string"
+      },
+      {
+        "key": "accessTokenUrl",
+        "value": "{{keycloakUrl}}/realms/via-media/protocol/openid-connect/token",
+        "type": "string"
+      },
+      {
+        "key": "clientId",
+        "value": "via-media-swagger",
+        "type": "string"
+      },
+      {
+        "key": "redirect_uri",
+        "value": "{{baseUrl}}/swagger-ui/oauth2-redirect.html",
+        "type": "string"
+      },
+      {
+        "key": "useBrowser",
+        "value": false,
+        "type": "boolean"
+      },
+      {
+        "key": "challengeAlgorithm",
+        "value": "S256",
+        "type": "string"
+      },
+      {
+        "key": "scope",
+        "value": "openid",
+        "type": "string"
+      },
+      {
+        "key": "client_authentication",
+        "value": "body",
+        "type": "string"
+      },
+      {
+        "key": "addTokenTo",
+        "value": "header",
+        "type": "string"
+      },
+      {
+        "key": "tokenName",
+        "value": "Via Media",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "keycloakUrl",
+      "value": "http://localhost:8180"
+    },
+    {
+      "key": "platformPaymentId",
+      "value": ""
+    },
+    {
+      "key": "planChargeId",
+      "value": ""
+    },
+    {
+      "key": "payoutId",
+      "value": ""
+    },
+    {
+      "key": "proofFileId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Pagamentos",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/payments",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "payments"
+          ]
+        },
+        "description": "Tudo o que a agência recebe e paga: `toPlatform` (prestações à Via Media), `planCharges` (faturas do plano), `direct` (titulares a pagar nas campanhas pagas pela agência) e `campaigns` (`payDone`). Guarda o primeiro pagamento por pagar de cada lista."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "const platform = body.toPlatform.find(r => r.status !== 'PAID');",
+              "if (platform) pm.collectionVariables.set('platformPaymentId', platform.id);",
+              "const charge = body.planCharges.find(c => c.status !== 'PAID');",
+              "if (charge) pm.collectionVariables.set('planChargeId', charge.id);",
+              "const line = body.direct.flatMap(c => c.lines).find(l => l.request);",
+              "if (line) pm.collectionVariables.set('payoutId', line.request.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Pedir link de envio do comprovativo",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/files/uploads",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "files",
+            "uploads"
+          ]
+        },
+        "description": "Devolve o `fileId` e o link de envio. Envie o PDF do comprovativo da transferência para o link antes das baixas.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"fileName\": \"comprovativo.pdf\",\n  \"contentType\": \"application/pdf\",\n  \"sizeBytes\": 12345\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.expect(pm.response.code).to.be.oneOf([200, 201]));",
+              "pm.collectionVariables.set('proofFileId', pm.response.json().fileId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Baixa da prestação à Via Media",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/platform-payments/{{platformPaymentId}}/mark-paid",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "platform-payments",
+            "{{platformPaymentId}}",
+            "mark-paid"
+          ]
+        },
+        "description": "Fica logo `PAID`, com o comprovativo; os recibos dos participantes dessa prestação ficam prontos a pagar (`fundsReceived`). O Financeiro é avisado. Repetir devolve o mesmo.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"proofFileId\": \"{{proofFileId}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('Pago', () => pm.expect(pm.response.json().status).to.eql('PAID'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Baixa sem comprovativo (400)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/platform-payments/{{platformPaymentId}}/mark-paid",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "platform-payments",
+            "{{platformPaymentId}}",
+            "mark-paid"
+          ]
+        },
+        "description": "Sem `proofFileId`: 400 `invalid_request` com `fields.proofFileId`.",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));",
+              "pm.test('Campo', () => pm.expect(pm.response.json().fields.proofFileId).to.be.a('string'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Baixa da fatura do plano",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/plan-charges/{{planChargeId}}/mark-paid",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "plan-charges",
+            "{{planChargeId}}",
+            "mark-paid"
+          ]
+        },
+        "description": "Fatura do plano (preço congelado × carros ativos × meses) paga com o comprovativo. Repetir devolve o mesmo.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"proofFileId\": \"{{proofFileId}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('Paga', () => pm.expect(pm.response.json().status).to.eql('PAID'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recibos",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/receipts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "receipts"
+          ]
+        },
+        "description": "Os recibos dos participantes das campanhas pagas pela agência, do mais recente para o mais antigo."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Recusar o recibo",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/payments/{{payoutId}}/decision",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "payments",
+            "{{payoutId}}",
+            "decision"
+          ]
+        },
+        "description": "Só um recibo por conferir (`INVOICE_UPLOADED`). O pedido volta a `AWAITING_INVOICE` com o motivo e o participante reenvia no mesmo pedido. Sem `note`: 422 com `fields.note`.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"decision\": \"REJECT\",\n  \"note\": \"Falta o NIF de quem paga.\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('Recusado', () => pm.expect(pm.response.json().status).to.eql('AWAITING_INVOICE'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Aceitar o recibo",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/payments/{{payoutId}}/decision",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "payments",
+            "{{payoutId}}",
+            "decision"
+          ]
+        },
+        "description": "Confere o valor e passa a `APPROVED` (pronto a pagar). Depois de uma recusa, só depois de o participante reenviar.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"decision\": \"OK\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('Aceite', () => pm.expect(pm.response.json().status).to.eql('APPROVED'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ficheiro SEPA (XML)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/payment-file?ids={{payoutId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "payment-file"
+          ],
+          "query": [
+            {
+              "key": "ids",
+              "value": "{{payoutId}}"
+            }
+          ]
+        },
+        "description": "Só com a função «Pagamentos em lote» no plano e o IBAN da agência. Uma transferência por recibo aceite; gerar o ficheiro já conta como pago. Repetir com os mesmos `ids` devolve o mesmo ficheiro. Sem a função: 422."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('XML', () => pm.expect(pm.response.text()).to.include('pain.001.001.03'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Baixa em lote",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/v1/agency/payments/batch-paid",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "agency",
+            "payments",
+            "batch-paid"
+          ]
+        },
+        "description": "Recibos aceites (`APPROVED`) e prestações à Via Media de uma vez. O comprovativo é obrigatório se houver prestações à Via Media (422 com `fields.proofFileId`). Devolve `{ count }`.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ids\": [\"{{payoutId}}\"],\n  \"proofFileId\": \"{{proofFileId}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
