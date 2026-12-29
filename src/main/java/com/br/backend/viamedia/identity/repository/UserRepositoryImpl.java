@@ -505,11 +505,13 @@ public class UserRepositoryImpl implements UserCustomRepository {
 
 		List<String> pagamentosFechados = List.of("PAID", "REJECTED");
 		String recebimentoPago = "PAID";
+		String campanhaCancelada = "CANCELLED";
 
 		MapSqlParameterSource params = new MapSqlParameterSource()
 				.addValue("organizationId", organizationId)
 				.addValue("pagamentosFechados", pagamentosFechados)
-				.addValue("recebimentoPago", recebimentoPago);
+				.addValue("recebimentoPago", recebimentoPago)
+				.addValue("campanhaCancelada", campanhaCancelada);
 
 		String sql = """
 				SELECT EXISTS (
@@ -520,8 +522,10 @@ public class UserRepositoryImpl implements UserCustomRepository {
 				) OR EXISTS (
 				    SELECT 1
 				    FROM receivable rec
+				    INNER JOIN campaign cmp ON cmp.id = rec.campaign_id
 				    WHERE (rec.from_org_id = :organizationId OR rec.to_org_id = :organizationId)
 				        AND rec.status <> :recebimentoPago
+				        AND cmp.status <> :campanhaCancelada
 				)
 				""";
 

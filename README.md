@@ -625,6 +625,8 @@ campanhas da agência da sessão; um pagamento de outra conta responde 404.
   mesmo; sem valor indicado: 422.
 - `ReceivableOverdueJob` (`via-media.receivables.overdue-cron`, por omissão 00:15 de Lisboa) passa a `OVERDUE` os
   pagamentos com valor e por pagar cuja data já passou (PA-08). Desliga-se com `via-media.receivables.enabled=false`.
+- Campanha cancelada: o pagamento por pagar deixa de contar. Sai da lista (editar ou marcar dá 404), não passa a
+  `OVERDUE` e não impede o encerramento da conta da marca nem da agência. O já pago fica na lista como histórico.
 
 Collection: `Docs/postman/via-media-pagamentos-a-receber-da-marca.postman_collection.json`.
 
