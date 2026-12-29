@@ -1003,7 +1003,8 @@ confirmação, instalação e km (T-04.x, T-06.x).
 `BRAND_TO_AGENCY` (valor 0 por indicar, data da instalação); a V24 cria-o nas campanhas já publicadas.
 `GET /api/v1/agency/payments` (`toReceive`, `toPlatform`, `campaigns`), `PUT /api/v1/agency/receivables/{id}` (valor e
 data, a marca é avisada) e `POST /api/v1/agency/receivables/{id}/mark-paid` (repetir não duplica), só `AGENCY_ADMIN`
-e só das campanhas da agência (o resto dá 404). Job diário passa a `OVERDUE` no dia seguinte à data (PA-08). Falta:
+e só das campanhas da agência (o resto dá 404). Job diário passa a `OVERDUE` no dia seguinte à data (PA-08). Campanha
+cancelada: o pagamento por pagar sai da lista, não passa a `OVERDUE` e não bloqueia o encerramento da conta (o pago fica). Falta:
 lembretes à marca 3 dias antes e no dia, e o lado da marca com comprovativo (T-03.03); `direct` e `payDone` (T-02.10).
 
 ---

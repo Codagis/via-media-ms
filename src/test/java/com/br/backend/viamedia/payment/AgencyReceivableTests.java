@@ -166,6 +166,28 @@ class AgencyReceivableTests extends SecurityTestSupport {
 	}
 
 	@Test
+	void aCancelledCampaignDropsItsUnpaidBrandPaymentButKeepsThePaidOne() throws Exception {
+		Agency agency = agency(UserRole.AGENCY_ADMIN);
+		UUID unpaid = receivable(campaign(agency, "CANCELLED", "Cancelada por pagar"), agency, "250.00", today().minusDays(1));
+		UUID paid = receivable(campaign(agency, "CANCELLED", "Cancelada já paga"), agency, "300.00", today().minusDays(10));
+		jdbc.update("UPDATE receivable SET status = 'PAID', paid_at = now() WHERE id = ?", paid);
+		String token = bearer(agency.subject());
+
+		service.markOverdue();
+
+		assertThat(statusOf(unpaid)).isEqualTo("PENDING");
+		mvc.perform(get(PAYMENTS).header(HttpHeaders.AUTHORIZATION, token))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.toReceive", hasSize(1)))
+				.andExpect(jsonPath("$.toReceive[0].id").value(paid.toString()))
+				.andExpect(jsonPath("$.campaigns", hasSize(0)));
+		agree(unpaid, "{\"amount\": 100, \"dueOn\": \"" + today().plusDays(5) + "\"}", token).andExpect(status().isNotFound());
+		markPaid(unpaid, token).andExpect(status().isNotFound());
+		assertThat(users.hasPendingPayments(agency.organizationId())).isFalse();
+		assertThat(users.hasPendingPayments(agency.brandId())).isFalse();
+	}
+
+	@Test
 	void onlyTheAdminOfTheOwnerAgencyReachesThePayments() throws Exception {
 		Agency owner = agency(UserRole.AGENCY_ADMIN);
 		UUID receivable = receivable(campaign(owner, "OPEN", "Campanha"), owner, "0", today().plusDays(5));
