@@ -57,7 +57,8 @@ import java.util.stream.IntStream;
  * plano de pagamento da campanha (uma única ou uma por mês, PA-05) e calculam-se na hora: a próxima pode ser pedida com
  * um carro instalado, a campanha ativa, em remoção ou concluída, o IBAN validado e a data já chegada. A frota recebe num
  * só pedido o valor de todos os carros, com IVA a 23%; o independente o do próprio carro, com IVA salvo se for isento.
- * Sem retenção na fonte (❓ P2/P9). A conta vem sempre da sessão.
+ * Sem retenção na fonte (❓ P2/P9). No reenvio de um recibo recusado, o documento tem o valor e os carros do pedido
+ * original; um carro instalado entretanto entra numa prestação seguinte. A conta vem sempre da sessão.
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -236,6 +237,11 @@ public class PayoutRequestService {
 		if (chargesVat(beneficiary)) {
 			vat = Money.euros(estimated).times(VAT_RATE).amount();
 		}
+		if (resend.isPresent()) {
+			lines = context.lines(resend.get().getId());
+			estimated = resend.get().getAmount();
+			vat = resend.get().getVatAmount();
+		}
 		return new PayoutEligibilityDto(campaign.getCampaignId(), campaign.getTitle(), payerName(campaign),
 				reasons.isEmpty() && estimated.signum() > 0, List.copyOf(reasons), nextDate.orElse(null), next.orElse(null), dates.size(),
 				estimated, vat, lines);
@@ -294,7 +300,8 @@ public class PayoutRequestService {
 		BeneficiaryRowDto beneficiary = payouts.findBeneficiary(organizationId).orElseThrow(() -> new ResourceNotFoundException("Conta não encontrada."));
 		return new Context(beneficiary, payouts.findPayoutCampaigns(organizationId),
 				payouts.findPayableVehicles(organizationId).stream().collect(Collectors.groupingBy(PayoutLineDto::getCampaignId)),
-				payouts.findInstallments(organizationId).stream().collect(Collectors.groupingBy(PayoutInstallmentRowDto::getCampaignId)));
+				payouts.findInstallments(organizationId).stream().collect(Collectors.groupingBy(PayoutInstallmentRowDto::getCampaignId)),
+				payouts.findLines(organizationId).stream().collect(Collectors.groupingBy(PayoutLineDto::getPayoutId)));
 	}
 
 	private static boolean isCompleted(Context context, UUID campaignId) {
@@ -333,7 +340,7 @@ public class PayoutRequestService {
 	}
 
 	private record Context(BeneficiaryRowDto beneficiary, List<PayoutCampaignRowDto> campaigns, Map<UUID, List<PayoutLineDto>> vehiclesByCampaign,
-			Map<UUID, List<PayoutInstallmentRowDto>> installmentsByCampaign) {
+			Map<UUID, List<PayoutInstallmentRowDto>> installmentsByCampaign, Map<UUID, List<PayoutLineDto>> linesByPayout) {
 
 		List<PayoutLineDto> vehicles(UUID campaignId) {
 			return vehiclesByCampaign.getOrDefault(campaignId, List.of());
@@ -341,6 +348,10 @@ public class PayoutRequestService {
 
 		List<PayoutInstallmentRowDto> installments(UUID campaignId) {
 			return installmentsByCampaign.getOrDefault(campaignId, List.of());
+		}
+
+		List<PayoutLineDto> lines(UUID payoutId) {
+			return linesByPayout.getOrDefault(payoutId, List.of());
 		}
 
 	}

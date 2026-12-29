@@ -3,6 +3,7 @@ package com.br.backend.viamedia.payment.dto;
 import com.br.backend.viamedia.payment.enums.PayoutStatus;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -25,5 +26,9 @@ public class PayoutInstallmentRowDto {
 	private PayoutStatus status;
 
 	private LocalDate dueOn;
+
+	private BigDecimal amount;
+
+	private BigDecimal vatAmount;
 
 }

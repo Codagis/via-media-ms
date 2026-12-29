@@ -284,6 +284,11 @@ class AgencyPayableTests extends SecurityTestSupport {
 				.andReturn().getResponse().getContentAsString();
 		assertThat(again).isEqualTo(xml);
 		assertThat(count("SELECT count(*) FROM payment_batch WHERE payer_org_id = ?", agency.organizationId())).isEqualTo(1);
+		mvc.perform(get(AGENCY + "/payment-file").param("ids", selected.get(0).toString()).header(HttpHeaders.AUTHORIZATION, token))
+				.andExpect(status().isUnprocessableContent())
+				.andExpect(jsonPath("$.code").value("domain_rule_violation"))
+				.andExpect(jsonPath("$.detail").value(containsString("já está paga")));
+		assertThat(count("SELECT count(*) FROM payment_batch WHERE payer_org_id = ?", agency.organizationId())).isEqualTo(1);
 
 		jdbc.update("UPDATE organization SET plan_id = ?::uuid WHERE id = ?", BASIC_PLAN, agency.organizationId());
 		mvc.perform(get(AGENCY + "/payment-file").param("ids", ids).header(HttpHeaders.AUTHORIZATION, token))

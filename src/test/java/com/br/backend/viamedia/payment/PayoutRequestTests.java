@@ -6,6 +6,9 @@ import com.br.backend.viamedia.identity.entity.User;
 import com.br.backend.viamedia.identity.enums.UserRole;
 import com.br.backend.viamedia.organization.entity.Organization;
 import com.br.backend.viamedia.organization.enums.OrganizationType;
+import com.br.backend.viamedia.payment.entity.PayoutRequest;
+import com.br.backend.viamedia.payment.repository.PayoutRequestRepository;
+import com.br.backend.viamedia.payment.vo.StatusActor;
 import com.br.backend.viamedia.security.keycloak.KeycloakAdminClient;
 import com.br.backend.viamedia.support.CampaignTestData;
 import com.br.backend.viamedia.support.SecurityTestSupport;
@@ -24,6 +27,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -58,6 +62,9 @@ class PayoutRequestTests extends SecurityTestSupport {
 
 	@MockitoBean
 	KeycloakAdminClient keycloak;
+
+	@Autowired
+	PayoutRequestRepository payouts;
 
 	@Test
 	void theExemptIndependentSeesSeventyAndTheFleetEightySixTenPerCar() throws Exception {
@@ -150,6 +157,61 @@ class PayoutRequestTests extends SecurityTestSupport {
 	}
 
 	@Test
+	void aCarInstalledAfterTheRejectionDoesNotChangeTheResentReceipt() throws Exception {
+		UUID campaign = monthlyCampaign("ACTIVE", "70.00");
+		Account fleet = account(OrganizationType.FLEET, UserRole.FLEET_MANAGER, null, true);
+		CampaignTestData.participation(jdbc, campaign, fleet.organizationId(), null, "ACTIVE");
+		String token = bearer(fleet.subject());
+		String id = com.jayway.jsonpath.JsonPath.read(request(campaign, CampaignTestData.storedFile(jdbc, fleet.userId()), token)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.invoice.amount").value(86.10))
+				.andReturn().getResponse().getContentAsString(), "$.id");
+		UUID payoutId = UUID.fromString(id);
+		transactions.executeWithoutResult(status -> {
+			PayoutRequest payout = payouts.findById(payoutId).orElseThrow();
+			payout.rejectInvoice(StatusActor.SYSTEM, "Número ilegível.");
+			payouts.saveAndFlush(payout);
+		});
+		secondCar(campaign, fleet);
+
+		mvc.perform(get(PAYOUTS + "/eligibility").header(HttpHeaders.AUTHORIZATION, token))
+				.andExpect(jsonPath("$[0].installment").value(1))
+				.andExpect(jsonPath("$[0].estimatedAmount").value(70.00))
+				.andExpect(jsonPath("$[0].vatAmount").value(16.10))
+				.andExpect(jsonPath("$[0].lines", hasSize(1)));
+		request(campaign, CampaignTestData.storedFile(jdbc, fleet.userId()), token)
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.id").value(id))
+				.andExpect(jsonPath("$.amount").value(70.00))
+				.andExpect(jsonPath("$.invoice.amount").value(86.10))
+				.andExpect(jsonPath("$.lines", hasSize(1)));
+		transactions.executeWithoutResult(status -> {
+			PayoutRequest payout = payouts.findById(payoutId).orElseThrow();
+			payout.validateInvoice(StatusActor.SYSTEM);
+			payouts.saveAndFlush(payout);
+		});
+		assertThat(jdbc.queryForObject("SELECT status FROM payout_request WHERE id = ?", String.class, payoutId)).isEqualTo("INVOICE_VALID");
+	}
+
+	@Test
+	void statusesSavedAtTheSameInstantKeepTheirOrderInTheTimeline() throws Exception {
+		UUID campaign = monthlyCampaign("ACTIVE", "70.00");
+		Account independent = account(OrganizationType.INDEPENDENT, UserRole.INDEPENDENT_DRIVER, "EXEMPT", true);
+		CampaignTestData.participation(jdbc, campaign, independent.organizationId(), null, "ACTIVE");
+		String token = bearer(independent.subject());
+		request(campaign, CampaignTestData.storedFile(jdbc, independent.userId()), token).andExpect(status().isOk());
+		jdbc.update("UPDATE payout_status_change psc SET created_at = '2027-01-04T10:00:00Z', id = gen_random_uuid() "
+				+ "FROM payout_request por WHERE por.id = psc.payout_id AND por.beneficiary_org_id = ?", independent.organizationId());
+
+		for (int attempt = 0; attempt < 5; attempt++) {
+			mvc.perform(get(PAYOUTS).header(HttpHeaders.AUTHORIZATION, token))
+					.andExpect(jsonPath("$[0].history[0].status").value("REQUESTED"))
+					.andExpect(jsonPath("$[0].history[1].status").value("AWAITING_INVOICE"))
+					.andExpect(jsonPath("$[0].history[2].status").value("INVOICE_UPLOADED"));
+		}
+	}
+
+	@Test
 	void refusesWithTheReason() throws Exception {
 		Account withoutIban = account(OrganizationType.FLEET, UserRole.FLEET_MANAGER, null, false);
 		UUID active = monthlyCampaign("ACTIVE", "70.00");
@@ -221,6 +283,20 @@ class PayoutRequestTests extends SecurityTestSupport {
 		jdbc.update("UPDATE campaign SET starts_on = ?, ends_on = ?, installation_date = ?, payment_plan_kind = 'MONTHLY', payment_date = NULL, "
 				+ "payment_day = 1, monthly_amount = CAST(? AS numeric) WHERE id = ?", startsOn, startsOn.plusDays(89), startsOn, monthly, id);
 		return id;
+	}
+
+	private void secondCar(UUID campaign, Account fleet) {
+		UUID vehicle = UUID.randomUUID();
+		String plate = "ZZ-" + String.format("%02d", ThreadLocalRandom.current().nextInt(100)) + "-" + (char) ('A' + ThreadLocalRandom.current().nextInt(26))
+				+ (char) ('A' + ThreadLocalRandom.current().nextInt(26));
+		jdbc.update("INSERT INTO vehicle (id, owner_org_id, plate, brand, model, manufacture_year, body_type, district, municipality) "
+				+ "VALUES (?, ?, ?, 'Toyota', 'Yaris', 2023, 'SEDAN', 'Lisboa', 'Lisboa')", vehicle, fleet.organizationId(), plate);
+		jdbc.update("INSERT INTO campaign_vehicle (id, campaign_id, offer_id, organization_id, vehicle_id, plate, vehicle_label, category, zone_id, driver_id, "
+				+ "status, status_changed_at, damage_policy, slot_date, slot_time, slot_location, booked_from, booked_to) "
+				+ "SELECT ?, cvh.campaign_id, cvh.offer_id, cvh.organization_id, ?, ?, 'Toyota Yaris', cvh.category, cvh.zone_id, NULL, 'ACTIVE', now(), "
+				+ "cvh.damage_policy, cvh.slot_date, cvh.slot_time, cvh.slot_location, cvh.booked_from, cvh.booked_to "
+				+ "FROM campaign_vehicle cvh WHERE cvh.campaign_id = ? AND cvh.organization_id = ? LIMIT 1",
+				UUID.randomUUID(), vehicle, plate, campaign, fleet.organizationId());
 	}
 
 	private Integer payoutCount(Account account) {

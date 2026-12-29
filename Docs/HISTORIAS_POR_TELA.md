@@ -1003,7 +1003,8 @@ confirmação, instalação e km (T-04.x, T-06.x).
 `BRAND_TO_AGENCY` (valor 0 por indicar, data da instalação); a V24 cria-o nas campanhas já publicadas.
 `GET /api/v1/agency/payments` (`toReceive`, `toPlatform`, `campaigns`), `PUT /api/v1/agency/receivables/{id}` (valor e
 data, a marca é avisada) e `POST /api/v1/agency/receivables/{id}/mark-paid` (repetir não duplica), só `AGENCY_ADMIN`
-e só das campanhas da agência (o resto dá 404). Job diário passa a `OVERDUE` no dia seguinte à data (PA-08). Falta:
+e só das campanhas da agência (o resto dá 404). Job diário passa a `OVERDUE` no dia seguinte à data (PA-08). Campanha
+cancelada: o pagamento por pagar sai da lista, não passa a `OVERDUE` e não bloqueia o encerramento da conta (o pago fica). Falta:
 lembretes à marca 3 dias antes e no dia, e o lado da marca com comprovativo (T-03.03). `direct` e `payDone`: feitos
 na T-02.10.
 
@@ -1043,7 +1044,8 @@ meses, PA-06), nas datas das prestações dos participantes, e avisa 2 dias ante
 `POST …/platform-payments/{id}/mark-paid` (os recibos dessa prestação ficam `fundsReceived`, prontos a pagar em
 T-08.09) e `POST …/plan-charges/{id}/mark-paid`. Pacote "só plataforma": `GET …/receipts`,
 `POST …/payments/{id}/decision` (`OK`, `PAY`, `REJECT` com motivo), `POST …/payments/batch-paid` e
-`GET …/payment-file` (SEPA `pain.001.001.03`, só com "Pagamentos em lote"; gerar conta como pago). Só `AGENCY_ADMIN`;
+`GET …/payment-file` (SEPA `pain.001.001.03`, só com "Pagamentos em lote"; gerar conta como pago; o mesmo lote inteiro
+devolve o mesmo ficheiro, só parte dele dá 422). Só `AGENCY_ADMIN`;
 o que não é da agência dá 404. Exceção de privacidade decidida: nestas campanhas a agência vê o nome e o IBAN de quem
 recebe, nunca contactos nem os motoristas da frota. Recibos em ZIP: o do painel (T-02.03). Falta: abrir a conversa em
 Problemas ao recusar um recibo (T-01.03 só aceita recibos `REJECTED`, e a recusa da T-04.04 volta a
@@ -1322,11 +1324,11 @@ tempo e documento), `GET …/eligibility` (próxima prestação calculada do pla
 motivos quando não pode), `GET …/campaigns` e `POST /api/v1/payout-requests` (`campaignId`, `invoiceFileId`,
 `invoiceNumber`): frota com fatura-recibo +23%, independente com recibo verde (+23% salvo isento), sem retenção (❓
 P2/P9). Recusa sem carro instalado, campanha não ativa, sem IBAN validado ou prestação futura (422 com o motivo).
-Repetir com o mesmo ficheiro não duplica; recibo recusado (volta a `AWAITING_INVOICE`) reenvia-se no mesmo pedido.
-Avisa quem confere (agência ou Financeiro). Falta: as fotos atuais pela câmara (RNF-07, ainda só modelo), a instalação
-real que põe os carros em `INSTALLED` (T-07.02) e os comprovativos dos pagamentos da Via Media (T-08.09). Feito na
-T-02.10: as prestações da agência à Via Media (PA-05) e o comprovativo do pagamento feito pela agência, que o
-participante já consegue abrir.
+Repetir com o mesmo ficheiro não duplica; recibo recusado (volta a `AWAITING_INVOICE`) reenvia-se no mesmo pedido,
+com o valor e os carros originais. Linha do tempo com ordem estável no mesmo instante. Avisa quem confere (agência ou
+Financeiro). Falta: as fotos atuais pela câmara (RNF-07, ainda só modelo), a instalação real que põe os carros em
+`INSTALLED` (T-07.02) e os comprovativos dos pagamentos da Via Media (T-08.09). Feito na T-02.10: as prestações da
+agência à Via Media (PA-05) e o comprovativo do pagamento feito pela agência, que o participante já consegue abrir.
 
 ---
 

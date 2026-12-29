@@ -625,6 +625,8 @@ campanhas da agência da sessão; um pagamento de outra conta responde 404.
   mesmo; sem valor indicado: 422.
 - `ReceivableOverdueJob` (`via-media.receivables.overdue-cron`, por omissão 00:15 de Lisboa) passa a `OVERDUE` os
   pagamentos com valor e por pagar cuja data já passou (PA-08). Desliga-se com `via-media.receivables.enabled=false`.
+- Campanha cancelada: o pagamento por pagar deixa de contar. Sai da lista (editar ou marcar dá 404), não passa a
+  `OVERDUE` e não impede o encerramento da conta da marca nem da agência. O já pago fica na lista como histórico.
 
 Collection: `Docs/postman/via-media-pagamentos-a-receber-da-marca.postman_collection.json`.
 
@@ -638,7 +640,8 @@ Só `FLEET_MANAGER` e `INDEPENDENT_DRIVER`; a conta vem da sessão e só vê os 
   (único) ou `monthly_amount` (mensal). Frota: fatura-recibo com IVA a 23% e um só pedido para todos os carros.
   Independente: recibo verde com 23%, ou sem IVA se `vat_regime = EXEMPT`. Sem retenção na fonte (❓ P2/P9).
 - **Carros que contam:** `INSTALLED`, `ACTIVE`, `REMOVED`, `COMPLETED` e `INCIDENT`.
-- `GET /api/v1/payout-requests`: os pedidos, com `lines`, `history`, `invoice` (`docType` `FREELANCE_RECEIPT` ou
+- `GET /api/v1/payout-requests`: os pedidos, com `lines`, `history` (por ordem cronológica; estados gravados no mesmo
+  instante saem pela ordem do ciclo de vida), `invoice` (`docType` `FREELANCE_RECEIPT` ou
   `INVOICE_RECEIPT`) e `paidProofName`.
 - `GET /api/v1/payout-requests/eligibility`: por campanha com carros, a próxima prestação (`installment`,
   `nextAllowedAt`, `estimatedAmount`, `vatAmount`, `lines`) e `eligible` com os `reasons`. Uma campanha concluída
@@ -648,7 +651,8 @@ Só `FLEET_MANAGER` e `INDEPENDENT_DRIVER`; a conta vem da sessão e só vê os 
   com o recibo já enviado (`POST /api/v1/files/uploads`). Recusa com `422` e o motivo: nenhum carro instalado,
   campanha não ativa (tem de estar `ACTIVE`, `REMOVING` ou `COMPLETED`), IBAN por validar ou data ainda por chegar.
   O mesmo `invoiceFileId` devolve o pedido já feito, sem duplicar. Se o recibo foi recusado (o pedido volta a
-  `AWAITING_INVOICE`), o novo recibo vai para o mesmo pedido. Avisa quem confere: a agência, quando é ela a pagar
+  `AWAITING_INVOICE`), o novo recibo vai para o mesmo pedido, com o valor e os carros do pedido original (um carro
+  instalado entretanto entra numa prestação seguinte); a elegibilidade mostra esse valor. Avisa quem confere: a agência, quando é ela a pagar
   (`/agency/payments/pay/{campaignId}`), ou o Financeiro da Via Media (`/admin/payments/pay/{campaignId}`).
 - IBAN: usa o IBAN validado da conta (`POST /api/v1/organizations/current/iban-requests`, T-01.05). Problemas de
   pagamento: `POST /api/v1/payment-issues` (T-01.03).
@@ -693,8 +697,8 @@ Só `AGENCY_ADMIN`; a agência vem da sessão e o que não é dela responde 404.
   Devolve `{ "count" }`.
 - `GET /api/v1/agency/payment-file?ids=a,b`: SEPA XML `pain.001.001.03` (uma transferência por recibo `APPROVED`, a
   partir do IBAN da agência). Só com a função `BATCH_PAYMENTS` no plano (422 sem ela) e com o IBAN da agência. Gerar
-  o ficheiro já conta como pago (`payment_batch` `PAID`). Os mesmos `ids` já pagos no mesmo lote devolvem o mesmo
-  ficheiro.
+  o ficheiro já conta como pago (`payment_batch` `PAID`). Pedir de novo exatamente os recibos do lote devolve o mesmo
+  ficheiro; só parte deles (ou misturados com outros) dá 422 «… já está paga.», para o banco não pagar duas vezes.
 - Repetir um pedido de dinheiro não duplica nada: cada operação vê o estado atual (já pago devolve o mesmo).
 
 Collection: `Docs/postman/via-media-pagamentos-a-pagar-agencia.postman_collection.json` (dados:

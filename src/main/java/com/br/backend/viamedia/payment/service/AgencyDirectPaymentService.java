@@ -213,7 +213,12 @@ public class AgencyDirectPaymentService {
 				.map(id -> Optional.ofNullable(mine.get(id)).orElseThrow(() -> new ResourceNotFoundException(NOT_FOUND)))
 				.toList();
 		Set<UUID> previousBatches = selected.stream().map(PayoutRequestDto::getBatchId).collect(Collectors.toSet());
-		boolean repeated = previousBatches.size() == 1 && !previousBatches.contains(null)
+		Set<UUID> selectedIds = selected.stream().map(PayoutRequestDto::getId).collect(Collectors.toSet());
+		Set<UUID> sameBatch = mine.values().stream()
+				.filter(row -> row.getBatchId() != null && previousBatches.contains(row.getBatchId()))
+				.map(PayoutRequestDto::getId)
+				.collect(Collectors.toSet());
+		boolean repeated = previousBatches.size() == 1 && !previousBatches.contains(null) && sameBatch.equals(selectedIds)
 				&& selected.stream().allMatch(row -> row.getStatus() == PayoutStatus.PAID);
 		if (repeated) {
 			return transactions.execute(status -> file(batches.findById(previousBatches.iterator().next())

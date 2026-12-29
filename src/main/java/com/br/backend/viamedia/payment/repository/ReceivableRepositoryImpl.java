@@ -26,7 +26,8 @@ import java.util.stream.Stream;
 
 /**
  * Consultas dos pagamentos entre empresas em SQL nativo com {@link NamedParameterJdbcTemplate}. Só devolve pagamentos
- * das campanhas da agência indicada, por isso um pagamento de outra conta nunca aparece.
+ * das campanhas da agência indicada, por isso um pagamento de outra conta nunca aparece. Um pagamento por pagar de uma
+ * campanha cancelada deixa de contar: não aparece na lista nem passa a em atraso (os já pagos ficam como histórico).
  *
  * @author kauaferr0412
  * @version 1.0.0
@@ -68,6 +69,7 @@ public class ReceivableRepositoryImpl implements ReceivableCustomRepository {
 			  AND rcv.leg = :perna
 			  AND (CAST(:pagamentoId AS uuid) IS NULL OR rcv.id = :pagamentoId)
 			  AND (CAST(:limite AS date) IS NULL OR (rcv.status <> :estadoPago AND rcv.due_on <= :limite))
+			  AND (cmp.status <> :estadoCancelada OR rcv.status = :estadoPago)
 			ORDER BY rcv.status = :estadoPago, rcv.due_on, cmp.title, rcv.installment
 			""";
 
@@ -159,15 +161,19 @@ public class ReceivableRepositoryImpl implements ReceivableCustomRepository {
 	@Override
 	public List<UUID> findDueToOverdue(LocalDate today) {
 		String estadoPorPagar = ReceivableStatus.PENDING.name();
+		String estadoCancelada = CampaignStatus.CANCELLED.name();
 
 		MapSqlParameterSource params = new MapSqlParameterSource()
 				.addValue("hoje", today)
-				.addValue("estadoPorPagar", estadoPorPagar);
+				.addValue("estadoPorPagar", estadoPorPagar)
+				.addValue("estadoCancelada", estadoCancelada);
 
 		String sql = """
 				SELECT rcv.id
 				FROM receivable rcv
+				INNER JOIN campaign cmp ON cmp.id = rcv.campaign_id
 				WHERE rcv.status = :estadoPorPagar
+				  AND cmp.status <> :estadoCancelada
 				  AND rcv.due_on < :hoje
 				  AND rcv.amount > 0
 				  AND rcv.declared_paid_at IS NULL
@@ -298,6 +304,7 @@ public class ReceivableRepositoryImpl implements ReceivableCustomRepository {
 	private List<ReceivableDto> query(UUID agencyOrgId, ReceivableLeg leg, UUID receivableId, LocalDate limit) {
 		String nomeViaMedia = "Via Media";
 		String estadoPago = ReceivableStatus.PAID.name();
+		String estadoCancelada = CampaignStatus.CANCELLED.name();
 
 		MapSqlParameterSource params = new MapSqlParameterSource()
 				.addValue("agenciaId", agencyOrgId, Types.OTHER)
@@ -305,7 +312,8 @@ public class ReceivableRepositoryImpl implements ReceivableCustomRepository {
 				.addValue("pagamentoId", receivableId, Types.OTHER)
 				.addValue("limite", limit, Types.DATE)
 				.addValue("nomeViaMedia", nomeViaMedia)
-				.addValue("estadoPago", estadoPago);
+				.addValue("estadoPago", estadoPago)
+				.addValue("estadoCancelada", estadoCancelada);
 
 		return namedParameterJdbcTemplate.query(PAGAMENTOS_DA_AGENCIA, params, new BeanPropertyRowMapper<>(ReceivableDto.class));
 	}
