@@ -9,15 +9,18 @@ import com.br.backend.viamedia.payment.dto.PayoutHistoryDto;
 import com.br.backend.viamedia.payment.dto.PayoutInstallmentRowDto;
 import com.br.backend.viamedia.payment.dto.PayoutLineDto;
 import com.br.backend.viamedia.payment.dto.PayoutRequestDto;
+import com.br.backend.viamedia.payment.enums.PayoutStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -109,7 +112,8 @@ public class PayoutRequestRepositoryImpl implements PayoutRequestCustomRepositor
 		MapSqlParameterSource params = new MapSqlParameterSource().addValue("contaId", organizationId);
 
 		String sql = """
-				SELECT por.id id, por.campaign_id campaign_id, por.installment installment, por.status status, por.due_on due_on
+				SELECT por.id id, por.campaign_id campaign_id, por.installment installment, por.status status, por.due_on due_on,
+				    por.amount amount, por.vat_amount vat_amount
 				FROM payout_request por
 				WHERE por.beneficiary_org_id = :contaId
 				ORDER BY por.campaign_id, por.installment
@@ -197,7 +201,13 @@ public class PayoutRequestRepositoryImpl implements PayoutRequestCustomRepositor
 
 	@Override
 	public List<PayoutHistoryDto> findHistory(UUID organizationId) {
-		MapSqlParameterSource params = new MapSqlParameterSource().addValue("contaId", organizationId);
+		String separadorEstados = ",";
+		String ordemDosEstados = Arrays.stream(PayoutStatus.values()).map(Enum::name).collect(Collectors.joining(separadorEstados));
+
+		MapSqlParameterSource params = new MapSqlParameterSource()
+				.addValue("contaId", organizationId)
+				.addValue("ordemDosEstados", ordemDosEstados)
+				.addValue("separadorEstados", separadorEstados);
 
 		String sql = """
 				SELECT
@@ -209,7 +219,7 @@ public class PayoutRequestRepositoryImpl implements PayoutRequestCustomRepositor
 				FROM payout_status_change psc
 				INNER JOIN payout_request por ON por.id = psc.payout_id
 				WHERE por.beneficiary_org_id = :contaId
-				ORDER BY psc.created_at, psc.id
+				ORDER BY psc.created_at, ARRAY_POSITION(STRING_TO_ARRAY(:ordemDosEstados, :separadorEstados), psc.status), psc.id
 				""";
 
 		return namedParameterJdbcTemplate.query(sql, params, new BeanPropertyRowMapper<>(PayoutHistoryDto.class));

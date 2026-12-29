@@ -1307,8 +1307,8 @@ tempo e documento), `GET …/eligibility` (próxima prestação calculada do pla
 motivos quando não pode), `GET …/campaigns` e `POST /api/v1/payout-requests` (`campaignId`, `invoiceFileId`,
 `invoiceNumber`): frota com fatura-recibo +23%, independente com recibo verde (+23% salvo isento), sem retenção (❓
 P2/P9). Recusa sem carro instalado, campanha não ativa, sem IBAN validado ou prestação futura (422 com o motivo).
-Repetir com o mesmo ficheiro não duplica; recibo recusado (volta a `AWAITING_INVOICE`) reenvia-se no mesmo pedido.
-Avisa quem confere (agência ou Financeiro). Falta: as fotos atuais pela câmara (RNF-07, ainda só modelo), a instalação
+Repetir com o mesmo ficheiro não duplica; recibo recusado (volta a `AWAITING_INVOICE`) reenvia-se no mesmo pedido,
+com o valor e os carros originais. Linha do tempo com ordem estável no mesmo instante. Avisa quem confere (agência ou Financeiro). Falta: as fotos atuais pela câmara (RNF-07, ainda só modelo), a instalação
 real que põe os carros em `INSTALLED` (T-07.02), as prestações da agência à Via Media (PA-05, T-02.10) e os
 comprovativos de pagamento recebidos, que dependem de T-08.09/T-02.10.
 
