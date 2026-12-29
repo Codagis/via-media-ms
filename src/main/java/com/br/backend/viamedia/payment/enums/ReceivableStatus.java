@@ -26,7 +26,7 @@ public enum ReceivableStatus implements LifecycleEnum<ReceivableStatus> {
 
 	private static final Map<ReceivableStatus, Set<ReceivableStatus>> TRANSITIONS = Map.ofEntries(
 			Map.entry(PENDING, Set.of(PAID, OVERDUE)),
-			Map.entry(OVERDUE, Set.of(PAID)),
+			Map.entry(OVERDUE, Set.of(PAID, PENDING)),
 			Map.entry(PAID, Set.of()));
 
 	private final String label;
