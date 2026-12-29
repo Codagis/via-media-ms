@@ -1,5 +1,7 @@
 package com.br.backend.viamedia.payment.repository;
 
+import com.br.backend.viamedia.payment.dto.BillableCampaignRowDto;
+import com.br.backend.viamedia.payment.dto.BillableVehicleRowDto;
 import com.br.backend.viamedia.payment.dto.PaymentCampaignDto;
 import com.br.backend.viamedia.payment.dto.ReceivableDto;
 import com.br.backend.viamedia.payment.enums.ReceivableLeg;
@@ -27,5 +29,15 @@ public interface ReceivableCustomRepository {
 	List<UUID> findBrandUserIds(UUID receivableId);
 
 	List<UUID> findDueToOverdue(LocalDate today);
+
+	List<BillableCampaignRowDto> findCampaignsToBill();
+
+	List<BillableVehicleRowDto> findBillableVehicles(UUID campaignId);
+
+	boolean isPlatformInstallmentPaid(UUID campaignId, int installment);
+
+	List<ReceivableDto> findOpenPlatformInstallmentsDueBy(LocalDate limit);
+
+	List<UUID> findAgencyAdminIds(UUID agencyOrgId);
 
 }

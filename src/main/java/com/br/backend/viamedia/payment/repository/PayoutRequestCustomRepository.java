@@ -2,6 +2,7 @@ package com.br.backend.viamedia.payment.repository;
 
 import com.br.backend.viamedia.campaign.enums.PaymentResponsibility;
 import com.br.backend.viamedia.payment.dto.BeneficiaryRowDto;
+import com.br.backend.viamedia.payment.dto.DirectBeneficiaryRowDto;
 import com.br.backend.viamedia.payment.dto.PayoutCampaignRowDto;
 import com.br.backend.viamedia.payment.dto.PayoutHistoryDto;
 import com.br.backend.viamedia.payment.dto.PayoutInstallmentRowDto;
@@ -40,5 +41,19 @@ public interface PayoutRequestCustomRepository {
 	List<UUID> findReviewerIds(PaymentResponsibility paidBy, UUID agencyOrgId);
 
 	Optional<String> findUserName(UUID userId);
+
+	List<PayoutRequestDto> findForPayerAgency(UUID agencyOrgId);
+
+	List<PayoutLineDto> findLinesForPayerAgency(UUID agencyOrgId);
+
+	List<PayoutHistoryDto> findHistoryForPayerAgency(UUID agencyOrgId);
+
+	List<DirectBeneficiaryRowDto> findDirectBeneficiaries(UUID agencyOrgId);
+
+	List<UUID> findViaMediaPayoutIds(UUID campaignId, int installment);
+
+	List<UUID> findBeneficiaryUserIds(UUID organizationId);
+
+	boolean isPaymentFileSharedWith(UUID fileId, UUID organizationId, boolean agencyAdmin);
 
 }

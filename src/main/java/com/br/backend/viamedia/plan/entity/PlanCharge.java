@@ -2,6 +2,7 @@ package com.br.backend.viamedia.plan.entity;
 
 import com.br.backend.viamedia.commons.entity.AuditableEntity;
 import com.br.backend.viamedia.commons.validation.DomainGuard;
+import com.br.backend.viamedia.commons.vo.FileReference;
 import com.br.backend.viamedia.commons.vo.Money;
 import com.br.backend.viamedia.plan.enums.PlanChargeStatus;
 import jakarta.persistence.AttributeOverride;
@@ -79,6 +80,33 @@ public class PlanCharge extends AuditableEntity {
 	@Column(name = "paid_at")
 	private Instant paidAt;
 
+	@Embedded
+	@AttributeOverride(name = "fileId", column = @Column(name = "proof_file_id"))
+	@AttributeOverride(name = "url", column = @Column(name = "proof_url", length = FileReference.MAXIMUM_URL_LENGTH))
+	private FileReference proof;
+
+	@Column(name = "reminder_sent_at")
+	private Instant reminderSentAt;
+
+	@Column(name = "due_notice_sent_at")
+	private Instant dueNoticeSentAt;
+
+	@Column(name = "overdue_notice_sent_at")
+	private Instant overdueNoticeSentAt;
+
+	public PlanCharge(UUID agencyOrgId, UUID campaignId, String planName, Money pricePerVehicle, short installment, int vehicles, short months,
+			LocalDate dueOn) {
+		this.agencyOrgId = DomainGuard.notNull(agencyOrgId, "A empresa de publicidade");
+		this.campaignId = DomainGuard.notNull(campaignId, "A campanha");
+		this.planName = DomainGuard.maxLength(DomainGuard.notBlank(planName, "O nome do plano"), 80, "O nome do plano");
+		this.installment = (short) DomainGuard.positive(installment, "A prestação");
+		this.vehicles = DomainGuard.notNegative(vehicles, "O número de veículos");
+		this.months = (short) DomainGuard.positive(months, "O número de meses");
+		this.pricePerVehicle = DomainGuard.notNull(pricePerVehicle, "O preço por veículo");
+		this.amount = pricePerVehicle.times(vehicles).times(months);
+		this.dueOn = DomainGuard.notNull(dueOn, "A data de vencimento");
+	}
+
 	public PlanCharge(UUID agencyOrgId, UUID campaignId, ServicePlan plan, short installment, int vehicles, short months, LocalDate dueOn) {
 		this.agencyOrgId = DomainGuard.notNull(agencyOrgId, "A empresa de publicidade");
 		this.campaignId = DomainGuard.notNull(campaignId, "A campanha");
@@ -92,13 +120,34 @@ public class PlanCharge extends AuditableEntity {
 		this.dueOn = DomainGuard.notNull(dueOn, "A data de vencimento");
 	}
 
-	public void markPaid() {
+	public void markPaid(FileReference proof) {
+		this.proof = DomainGuard.notNull(proof, "O comprovativo");
 		this.status = status.transitionTo(PlanChargeStatus.PAID);
-		this.paidAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+		this.paidAt = now();
+	}
+
+	public boolean isPaid() {
+		return status == PlanChargeStatus.PAID;
+	}
+
+	public void markReminderSent() {
+		this.reminderSentAt = now();
+	}
+
+	public void markDueNoticeSent() {
+		this.dueNoticeSentAt = now();
+	}
+
+	public void markOverdueNoticeSent() {
+		this.overdueNoticeSentAt = now();
 	}
 
 	public boolean isOverdue(LocalDate today) {
 		return status == PlanChargeStatus.PENDING && today.isAfter(dueOn);
+	}
+
+	private static Instant now() {
+		return Instant.now().truncatedTo(ChronoUnit.MICROS);
 	}
 
 }

@@ -122,6 +122,12 @@ public class PaymentBatch extends AuditableEntity {
 		this.exportedAt = now();
 	}
 
+	public void exportForDownload() {
+		DomainGuard.require(!items.isEmpty(), "O lote não tem transferências.");
+		this.status = status.transitionTo(BatchStatus.EXPORTED);
+		this.exportedAt = now();
+	}
+
 	public void markPaid(FileReference proof) {
 		this.status = status.transitionTo(BatchStatus.PAID);
 		this.proof = proof;
